@@ -1,0 +1,28 @@
+name: Build Windows router
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: router/code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - name: Bundle worker runtime and WinSW
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer/runtime
+          Copy-Item (Get-Command node.exe).Source installer/runtime/node.exe
+          Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile installer/runtime/AnujClinicSyncRouter.exe
+          Copy-Item installer/AnujClinicSyncRouter.xml installer/runtime/
+      - run: npm run build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AnujNursingHome-SyncRouter-Windows
+          path: router/code/dist/*.exe

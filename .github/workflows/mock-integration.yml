@@ -1,0 +1,49 @@
+name: Mock clinic integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [implementation-plan]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-only-password
+        ports: [3306:3306]
+        options: --health-cmd="mysqladmin ping -h localhost -ptest-only-password" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax checks and build template
+        run: |
+          find web-app -name '*.php' -print0 | xargs -0 -n1 php -l
+          python3 web-app/scripts/build-template.py
+      - name: Prepare test schemas
+        run: |
+          mysql -h127.0.0.1 -uroot -ptest-only-password -e 'CREATE DATABASE medical_web; CREATE DATABASE clinic_mock_db;'
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_web < db/web-mysql-schema/001-initial.sql
+          mysql -h127.0.0.1 -uroot -ptest-only-password clinic_mock_db < db/router-schema/test-mysql/001-initial.sql
+          mysql -h127.0.0.1 -uroot -ptest-only-password clinic_mock_db < db/router-schema/test-mysql/002-seed.sql
+      - run: npm install --omit=dev
+        working-directory: router/code
+      - run: npm test
+        working-directory: router/code
+      - name: Start PHP and test router round trip
+        env:
+          APP_ENV: development
+          DB_DSN: mysql:host=127.0.0.1;dbname=medical_web;charset=utf8mb4
+          DB_USER: root
+          DB_PASSWORD: test-only-password
+          SYNC_API_KEY: synthetic-test-key-only-do-not-use-production
+        run: |
+          php -S 127.0.0.1:8080 -t web-app/public > /tmp/medical-php.log 2>&1 &
+          sleep 2
+          node router/code/tests/integration.cjs

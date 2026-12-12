@@ -1,2 +1,6 @@
-# Web app
-Pending PHP + hosted MySQL and REST integration. Deploy only verified public application files. See tasks 02–04.
+# PHP clinic portal development
+PHP 8.1+ with PDO MySQL, MySQL 8 and Python 3. Apply db/web-mysql-schema/001-initial.sql to an empty database. Export values from .env.example with real development credentials and a random 32+ character SYNC_API_KEY. Set APP_ENV=development for synthetic OTP 123456 and explicit test payments; production SMS/payment is fail-closed until configured and implemented. Set ADMIN_PASSWORD (14+ chars) and run php scripts/create-admin.php admin.
+
+Run python scripts/build-template.py then php -S 127.0.0.1:8080 -t public. Only public/ may be document root; private/ remains outside. Router sync API URL is http://localhost:8080/data/sync-service/v1/index.php. Use mock SQL scripts and router config to seed patients and doctors through the router. Existing patient login ANH45218/9000000000 is synthetic. Real medical data must not be used. Admin read-only monitoring available; admin mutations, payment provider, SMS and complete security review remain pending.
+
+No live deploy performed. Existing main FTP workflow uploads root and must be replaced before any merge or deployment. PHP/MySQL runtime not present in current execution environment, so PHP integration and DB migrations have not been exercised here. 

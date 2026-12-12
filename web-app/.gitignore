@@ -1,0 +1,9 @@
+/public/*.html
+/public/admin/
+/public/patient/
+/public/components/
+/public/css/
+/public/images/
+/public/js/
+/public/pages-manifest.json
+.env

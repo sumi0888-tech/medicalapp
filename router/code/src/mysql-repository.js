@@ -1,0 +1,13 @@
+const mysql=require('mysql2/promise');
+const parse=v=>typeof v==='string'?JSON.parse(v):v;
+class MySqlRepository{
+ constructor(config){this.pool=mysql.createPool({...config,dateStrings:true,connectionLimit:5});}
+ async test(){await this.pool.query('SELECT 1');}
+ async close(){await this.pool.end();}
+ async register(p){const c=await this.pool.getConnection();try{await c.beginTransaction();const registration='MOCK-'+p.id;await c.execute('INSERT INTO patients(id,registration,mobile,name,details) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id',[p.id,registration,p.mobile,p.name,JSON.stringify(p.details||{})]);await c.commit();return p.id;}catch(e){await c.rollback();throw e;}finally{c.release();}}
+ async appointment(p){const c=await this.pool.getConnection();try{await c.beginTransaction();await c.execute('INSERT INTO token_counters(doctor_id,visit_date,next_token) VALUES (?,?,1) ON DUPLICATE KEY UPDATE doctor_id=doctor_id',[p.doctor_id,p.date]);const [[counter]]=await c.execute('SELECT next_token FROM token_counters WHERE doctor_id=? AND visit_date=? FOR UPDATE',[p.doctor_id,p.date]);const [[existing]]=await c.execute('SELECT id,token FROM appointments WHERE booking_id=? FOR UPDATE',[p.id]);let result;if(existing){result={id:p.id,clinic_id:String(existing.id),token:existing.token};}else{const [[patient]]=await c.execute('SELECT id FROM patients WHERE id=?',[p.patient_id]);const [[doctor]]=await c.execute('SELECT id FROM doctors WHERE id=? AND active=1',[p.doctor_id]);if(!patient||!doctor)throw Error('Clinic patient or doctor not found');const [r]=await c.execute('INSERT INTO appointments(booking_id,patient_id,doctor_id,visit_date,token,amount_paise,payment_id) VALUES (?,?,?,?,?,?,?)',[p.id,p.patient_id,p.doctor_id,p.date,counter.next_token,p.amount_paise,p.payment_id]);await c.execute('UPDATE token_counters SET next_token=next_token+1 WHERE doctor_id=? AND visit_date=?',[p.doctor_id,p.date]);result={id:p.id,clinic_id:String(r.insertId),token:counter.next_token};}await c.commit();return result;}catch(e){await c.rollback();throw e;}finally{c.release();}}
+ async cancel(p){await this.pool.execute("UPDATE appointments SET status='CANCELLATION_REQUESTED' WHERE booking_id=?",[p.id]);}
+ async masters(){const [patients]=await this.pool.query('SELECT id,registration,mobile,name,details FROM patients');const [doctors]=await this.pool.query('SELECT id,name,fee_paise,active,details FROM doctors');return{patients:patients.map(p=>({...p,details:parse(p.details)})),doctors:doctors.map(d=>({...d,details:parse(d.details)}))};}
+ async tokens(){const [rows]=await this.pool.query('SELECT doctor_id,visit_date,token FROM running_tokens WHERE visit_date>=CURRENT_DATE()');return rows;}
+}
+module.exports=MySqlRepository;
