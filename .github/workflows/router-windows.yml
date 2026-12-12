@@ -28,9 +28,23 @@ jobs:
           New-Item -ItemType Directory -Force installer/worker-deps
           Copy-Item package.json installer/worker-deps/package.json
           npm install --omit=dev --prefix installer/worker-deps
-      - name: Package Windows installer (uncompressed)
-        run: npm run build:win
-        timeout-minutes: 15
+      - name: Stage Electron application and worker
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer/stage/resources/app,installer/stage/resources/worker,dist
+          Copy-Item node_modules/electron/dist/* installer/stage/ -Recurse -Force
+          Copy-Item desktop,src,package.json installer/stage/resources/app/ -Recurse -Force
+          Copy-Item installer/worker-deps/node_modules installer/stage/resources/app/ -Recurse -Force
+          Copy-Item src,installer/worker-deps/node_modules installer/stage/resources/worker/ -Recurse -Force
+          Copy-Item installer/runtime installer/stage/resources/ -Recurse -Force
+      - name: Compile direct Windows installer
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis /V2 installer/direct.nsi
+          if ($LASTEXITCODE -ne 0) { throw "NSIS compilation failed" }
       - name: Clean Windows install smoke check
         shell: pwsh
         run: |
