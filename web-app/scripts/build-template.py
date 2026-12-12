@@ -7,7 +7,7 @@ for p in src.rglob('*'):
  target=dst/p.relative_to(src);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,target)
 for p in dst.rglob('*.html'):
  s=p.read_text()
- s=s.replace('demo-store.js','server-store.js')
+ s=s.replace('demo-store.js','server-store.js').replace('href="login.html">Exit demo</a>','href="login.html" data-action="logout">Sign out</a>')
  # Remove fake demo reset and prefilled credentials.
  import re
  s=re.sub(r'<button[^>]*data-action="reset-demo"[^>]*>.*?</button>','',s,flags=re.S)
