@@ -1,0 +1,81 @@
+MEDICAL APP — ENHANCED CODEX IMPLEMENTATION PROMPT
+Anuj Nursing Home | Existing HTML template integration
+
+OBJECTIVE
+Integrate the existing, complete HTML template with a PHP REST backend, hosted MySQL database and an installable clinic synchronization router. Preserve existing layouts, fonts, colors, navigation, assets and responsive behavior. Do not rebuild the UI or introduce a new frontend framework. Inspect the actual existing files and database schemas before implementation; do not invent legacy table/column mappings.
+
+1. ARCHITECTURE
+Patient and admin browsers -> same-origin PHP REST API -> hosted MySQL.
+Clinic SQL Server <-> local C# .NET Worker Service -> outbound HTTPS -> hosted sync API.
+No public static IP, inbound port forwarding, exposed SQL Server, or direct browser-to-database connection. The hosted portal must not wait for the clinic server on normal requests. Display freshness and pending statuses honestly.
+Use PHP with PDO prepared statements, transactions and migrations. Keep credentials, private logs and backups outside public_html. Use existing hosting capabilities; confirm PHP/database versions and rewrite support before choosing frameworks. Use an API client shared across existing HTML pages.
+
+2. PATIENT API (JSON, versioned /api/v1/)
+POST /auth/login (login_patient)
+POST /auth/registration/otp/request
+POST /auth/registration/otp/verify
+POST /auth/signup (signup_patient)
+POST /auth/logout
+GET /patients/me
+GET /doctors?date=&specialty=
+GET /doctors/{id}/availability?date=
+GET /appointments?from=&to=&status=&doctor_id=&page= (get_appointments)
+POST /appointments (create_appointment)
+GET /appointments/{id}
+POST /appointments/{id}/cancel (only if clinic rules allow)
+GET /tokens?doctor_id=&date=
+GET /payments?appointment_id=&page=
+POST /payments/orders
+POST /payments/verify (submit_payment)
+POST /payments/webhook
+GET /payments/{id}/receipt
+Use consistent response envelope: success, data, error {code,message}, request_id; proper HTTP status codes, pagination and validation. Never rely on a patient ID supplied by browser for authorization. Return only authorized records.
+
+3. AUTHENTICATION AND REGISTRATION
+Existing patient login uses registration number + registered mobile number only, per requested workflow; match both against synced hosted records, normalize values, do not expose patient existence through errors. OTP is used during new registration, not normal login. Patient cannot edit mobile number; clinic updates it and router syncs. Display patient name persistently in menu; no separate My Patients section. Invalidate sessions when registered mobile changes.
+Registration number/mobile are identifiers, not strong secrets: rate-limit, generic errors, encrypted transport, secure HttpOnly/SameSite session cookies, session rotation, CSRF protection, short sessions and monitoring. Before exposing sensitive clinical data, require an approved stronger authentication design (e.g. step-up verification); limit identifier-only login to minimum booking functionality pending sign-off. Admin requires separate login, strong password hashing, MFA, RBAC and audit trail. OTP expiry, attempt caps, cooldown, single-use verification.
+New patient gets a temporary portal UUID and remains pending clinic registration until clinic returns official registration number. Define recovery/status flow rather than guessing a number.
+
+4. DATABASE
+Hosted tables: patients, patient_registration_requests, doctors, specialties, doctor_schedules, appointments, payments, payment_events, token_status, sync_outbox, sync_inbox, sync_checkpoints, sync_runs, sync_errors, router_devices, admin_users, audit_logs, registration_otp, settings. Store clinic/site ID and legacy ID mappings where applicable; unique indexes for clinic registration number, external appointment UUID, gateway order/payment IDs and event IDs. Use foreign keys where appropriate, UTC timestamps and configurable clinic timezone Asia/Kolkata.
+Clinic owns patient registration number/mobile, doctor master, approved schedules, official appointment/token data. Portal owns web booking request IDs, verified payment events and submission timestamps. Clinic acknowledges requests and returns authoritative results. Define cancellation/rescheduling and conflict rules; do not use naive last-write-wins for payments or tokens. Minimize synced data and avoid unnecessary medical details.
+
+5. BOOKING & PAYMENT
+Patient signs in -> doctor/date/slot -> validate availability -> create reservation/appointment request with unique idempotency key -> optional payment -> verified payment -> queued clinic sync -> local clinic commits appointment and assigns token -> acknowledges hosted API -> portal displays token and booking status.
+If follow-up within five days is applicable, implement explicit clinic-configured eligibility and fee rules, validated server-side; do not hardcode ambiguous policy.
+Suggested lifecycle: DRAFT, PAYMENT_PENDING, PAID_AWAITING_SYNC, SYNCED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED, SYNC_FAILED, REFUND_PENDING, REFUNDED. Separate payment, appointment and sync states internally. For unpaid/free booking use AWAITING_SYNC. Show token pending until clinic confirmation; never generate official token on website. If local slots change, clinic can reject with reason and trigger resolution/refund workflow. For payment use server-generated gateway order, integer paise, verified signature/webhooks, duplicate-safe event processing, reconciliation and receipt. Never accept frontend success as proof of payment or store card details. Configure cancellation/refund policies before go-live. QR check-in should use a random opaque expiring identifier, not patient data; require authorized staff, validate appointment/date and prevent repeat check-ins.
+
+6. SYNC SERVICE (/data/sync-service/v1/)
+POST /heartbeat (router health, version, time, capabilities)
+GET /pull?cursor=&limit= (pending portal changes: appointment requests, registration, cancellations, verified payment references)
+POST /push (clinic changes: masters, patients, schedules, appointments, token snapshots)
+POST /ack (event IDs, local IDs, outcome, timestamp, failure reason)
+GET /config (approved polling configuration)
+POST /reconcile (counts or bounded mismatch report)
+Authenticate separate device identity with revocable high-entropy credentials or signed short-lived tokens; enforce tenant/site scope, TLS, replay mitigation, rate limits, allowlisted event types and payload limits. Do not execute SQL or arbitrary commands supplied by the remote service.
+Use durable transactional outbox/inbox, stable event UUID, sequence/cursor per stream, batch limits, acknowledgement only after committed DB update, idempotent upserts and unique constraints. At-least-once delivery; a crash after commit before ACK must not duplicate appointment, patient or payment. Persist cursors after acknowledged durable work; retry transient failures with exponential backoff/jitter; quarantine permanent failures with operator review. Use SQL change tracking only if supported and approved; otherwise use a tested change journal or stable watermark with tie-breaker. Handle deletion/tombstones and full resync safely. Reconcile totals daily; avoid full table refresh every interval.
+Suggested configurable interval: live token 10-15 sec while clinic is open, appointment pull/ack 15-30 sec, patient/master incremental sync 1-5 min, heartbeat 60 sec, reconciliation daily. Tune on actual workload and hosting limits. Display last successful sync per stream and token freshness; mark stale after configurable threshold (e.g. 60 sec live tokens). Dates/doctor/clinic identifiers scope token counters; tomorrow has no running token until its session is active.
+Bootstrap: import minimum required master/patient IDs, verify counts/mappings, then enable incremental sync. Use read-only clinic access for read streams; approved least-privilege writes/stored procedures for booking updates. Never alter production clinic schema without migration review and backup.
+
+7. INSTALLABLE ROUTER
+C# .NET Worker Service for Windows, hosted as automatically starting Windows Service with restart on failure. Configure service URL, clinic ID, SQL host/database/auth, device credential, batch size and polling intervals. Store secrets securely with OS-protected storage/service account permissions. Provide setup wizard or configuration CLI, connection test, install/start/stop/restart/uninstall commands, versioned installer, safe upgrade preserving checkpoints and configuration. Use durable SQLite queue/checkpoints (or an approved clinic database design), rolling structured logs, retention limit, per-run correlation IDs, health status and redacted error details. Never log OTPs, mobile/registration credentials, sensitive patient payloads or secrets. Protect local service data with ACLs and backup. Prevent overlapping worker runs; support graceful shutdown. Clinic remains usable during outage; reconnect, catch up and reconcile without duplicates.
+
+8. ADMIN PANEL (/admin/)
+Retain existing admin HTML if present. Dashboard tiles: last successful sync (overall and each stream), router online/offline based on heartbeat, last error, today's running token per doctor/session with updated time, tomorrow's scheduled sessions (no running token before session starts), today's/tomorrow's appointments split new/existing patients, pending/failed sync, verified/pending/refunded payments.
+Screens: Patients (read-only synced records; pending registrations), Doctors and schedules, Appointments (doctor/date/status/patient type/search), Unsynced Appointments (age/retry/error/attempt count), Sync Monitor (runs, queue depth, per-stream cursor, safe retry/reconciliation), Payments (gateway refs, settlement/reconciliation, refund status), QR Scan (staff check-in), users/roles and audit log.
+Separate roles: clinic admin, receptionist, accounts, technical sync operator. Avoid manual token edits outside approved clinic workflow. Log retries and changes, redact personal details, paginate/filter queries. Admin display uses clinic timezone. Include empty/error/loading/offline states.
+
+9. SECURITY & PRIVACY
+Same-origin APIs, HTTPS, server-side authorization for every object, least privilege, prepared queries, output encoding, CSRF defenses, strict session controls, rate limiting, protected configuration, encrypted backups and restore tests. Minimize patient data in hosted DB, encrypt sensitive data as appropriate, access audits and configured retention/deletion. No real patient data in development or logs. Confirm applicable privacy requirements, user notices and retention rules with responsible clinic/legal/security personnel before production. Payment test keys and dummy data only in development. Do not assume this design certifies legal compliance.
+
+10. IMPLEMENTATION SEQUENCE / DELIVERABLES
+A. Inventory existing template pages, assets, fake JS data and forms; map each UI control to endpoints. Document current clinic schema, appointment/token rules, payment and follow-up rules; list missing access/config.
+B. Create PHP API skeleton, migrations, environment example, demo seed data, validation, auth/session and tests.
+C. Wire existing patient template: auth, signup, doctors, slots, appointment list/bookings, payment and token display. Preserve visuals and mobile responsiveness.
+D. Build protected sync endpoints, dummy clinic simulator, outbox/inbox tests.
+E. Implement Windows router, data mapping adapters, installer, monitoring/log rotation, local queue.
+F. Integrate payment sandbox, webhook and reconciliation, QR check-in.
+G. Wire admin screens and role checks.
+H. End-to-end test using synthetic patients and a test SQL Server, document deployment/rollback, backup/restore and operator runbook. Provide OpenAPI spec, SQL migration scripts, .env.example (no secrets), router installer/build instructions and automated tests. Use feature flags before switching from demo to real service.
+Acceptance tests: template visual regression; login matching and mismatch; OTP registration; protected routes and cross-patient access denied; pending registration; duplicate booking and payment callback; concurrent booking; payment failure/refund; clinic offline while portal remains usable; router restarts mid-batch; duplicated events; missed sync recovery; token freshness/stale warnings; role permissions; reconciliation; installation/restart/uninstall; mobile layout.
+Do not claim production readiness before actual environment/schema validation and security testing.
