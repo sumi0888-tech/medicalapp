@@ -8,3 +8,5 @@ Razorpay order creation, signature verification, captured amount/currency and or
 Local mock router now also records token payload in a transactional outbox before posting; retry drains the local outbox on every appointment cycle.
 
 Run 49026593608 passed mock integration after local outbox. The initial Windows build failed because NSIS does not know $PROGRAMDATA; corrected to all-users $APPDATA and added an install smoke check. Latest Windows build and final PHP tests pending. SMS relay and TOTP admin support are implemented but require provider/production validation. Portal CMS content, widgets and menu settings persist in MySQL. Other clinic-owned mutations remain gated.
+
+Latest expanded integration CI run 49027065330 succeeded (commit 1e22aa8fa42e83469af4a99a1ac15e8ebd91cff7), including OTP registration, invalid login, duplicate booking, patient isolation and cancellation. See /completed-prompt/verified-mock-integration.md for the verified subset.
