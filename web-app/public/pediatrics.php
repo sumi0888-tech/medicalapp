@@ -1,0 +1,8 @@
+<?php
+require __DIR__.'/includes/common.php';
+ $prefix='';
+ $title='Pediatrics';
+ include __DIR__.'/../private/views/header.php';
+ ?>
+<section class="banner"><div class="wrap"><h1>Paediatric Services</h1><a href="index.php">Home</a> / Paediatric Services</div></section><main id="main"><section class="section wrap"><p>Contact the hospital to discuss the appropriate service for your needs.</p><div class="grid"><section class="card "><h3>Ventilator & CPAP</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>Phototherapy</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>Vaccination</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>Growth Monitoring</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>ROP Screening</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>Radiant Warmer</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>Exchange Transfusion</h3><p>Consult our specialist team for assessment and guidance.</p></section><section class="card "><h3>Neonatal and Congenital Surgical Care</h3><p>Consult our specialist team for assessment and guidance.</p></section></div><div class="actions"><a class="btn" href="patient/book-appointment.php">Book specialist consultation</a></div></section></main><section class="emergency-banner"><h2>Caring Hands, Smiling Kids</h2><a class="" href="patient/book-appointment.php">Book an appointment →</a></section>
+<?php include __DIR__.'/../private/views/footer.php'; ?>

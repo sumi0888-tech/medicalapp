@@ -1,0 +1,3 @@
+<table class="table"><thead><tr><th>Booking ID</th><th>Doctor</th><th>Date</th><th>Status</th><th>Token</th><th>Payment</th></tr></thead><tbody>
+<?php foreach($appointments as $a): ?><tr><td><a href="appointment.php?id=<?= e($a['id']) ?>"><?= e($a['id']) ?></a></td><td><?= e($a['doctor_name'] ?? $a['doctor_id']) ?></td><td><?= e($a['visit_date']) ?></td><td><?= e(status($a)) ?></td><td><?= e($a['token'] ?? 'Pending') ?></td><td><?= e(cleanAppointment($a)['payment']) ?></td></tr><?php endforeach; ?>
+</tbody></table><?php if(!$appointments): ?><p class="notice">No appointments found.</p><?php endif; ?>

@@ -25,7 +25,6 @@ jobs:
       - name: PHP syntax checks and build template
         run: |
           find web-app -name '*.php' -print0 | xargs -0 -n1 php -l
-          python3 web-app/scripts/build-template.py
       - name: Prepare test schemas
         run: |
           mysql -h127.0.0.1 -uroot -ptest-only-password -e 'CREATE DATABASE medical_web; CREATE DATABASE clinic_mock_db;'
@@ -47,3 +46,7 @@ jobs:
           php -S 127.0.0.1:8080 -t web-app/public > /tmp/medical-php.log 2>&1 &
           sleep 2
           node router/code/tests/integration.cjs
+          node web-app/scripts/test-pages.cjs
+          curl --fail --silent http://127.0.0.1:8080/ | grep -q "Anuj Nursing Home"
+          curl --fail --silent http://127.0.0.1:8080/patient/login.php | grep -q "Registration number"
+          curl --fail --silent http://127.0.0.1:8080/admin/login.php | grep -q "Administration login"

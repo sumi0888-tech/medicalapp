@@ -1,0 +1,8 @@
+<?php
+require __DIR__.'/includes/common.php';
+ $prefix='';
+ $title='Services';
+ include __DIR__.'/../private/views/header.php';
+ ?>
+<section class="banner"><div class="wrap"><h1>Our Services</h1><a href="index.php">Home</a> / Our Services</div></section><main id="main"><section class="section wrap"><h2 class="center">Specialist Care for Your Family</h2><div class="service-layout"><div class="service-tabs" role="tablist" aria-label="Services"><button role="tab" aria-selected="true" aria-controls="service-panel" id="service-tab-0" data-service="pediatrics" class="selected"><span class="service-symbol">♡</span>Paediatric Services</button><button role="tab" aria-selected="false" aria-controls="service-panel" id="service-tab-1" data-service="gynaecology" class=""><span class="service-symbol">✚</span>Obstetrics & Gynaecology</button><button role="tab" aria-selected="false" aria-controls="service-panel" id="service-tab-2" data-service="allergy" class=""><span class="service-symbol">✧</span>Allergy Services</button></div><article id="service-panel" role="tabpanel" aria-labelledby="service-tab-0"><div class="service-visual">♡</div><h2 id="service-title">Paediatric Services</h2><p id="service-description">Specialised newborn and child care, vaccination, growth monitoring and neonatal support.</p><a id="service-link" class="btn" href="pediatrics.php">Explore service →</a></article></div></section></main><section class="emergency-banner"><h2>Caring Hands, Smiling Kids</h2><a class="" href="patient/book-appointment.php">Book an appointment →</a></section>
+<?php include __DIR__.'/../private/views/footer.php'; ?>

@@ -13,14 +13,13 @@ jobs:
           extensions: pdo_mysql, curl
       - name: Build and validate retained HTML template
         run: |
-          python3 web-app/scripts/build-template.py
           find web-app -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Stage public and private files separately
         run: |
           mkdir -p deploy-package/public_html deploy-package/private
           cp -r web-app/public/. deploy-package/public_html/
           cp -r web-app/private/. deploy-package/private/
-          test -f deploy-package/public_html/index.html
+          test -f deploy-package/public_html/index.php
           test -f deploy-package/private/bootstrap.php
       - uses: actions/upload-artifact@v4
         with:
