@@ -7,6 +7,7 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: router/code
@@ -27,7 +28,9 @@ jobs:
           New-Item -ItemType Directory -Force installer/worker-deps
           Copy-Item package.json installer/worker-deps/package.json
           npm install --omit=dev --prefix installer/worker-deps
-      - run: npm run build:win
+      - name: Package Windows installer (uncompressed)
+        run: npm run build:win
+        timeout-minutes: 15
       - name: Clean Windows install smoke check
         shell: pwsh
         run: |

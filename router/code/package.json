@@ -23,8 +23,7 @@
     "files": [
       "desktop/**/*",
       "src/**/*",
-      "package.json",
-      "node_modules/**/*"
+      "package.json"
     ],
     "win": {
       "target": "nsis"
@@ -52,6 +51,7 @@
         ]
       }
     ],
-    "artifactName": "AnujNursingHome-SyncRouter-Setup-${version}.${ext}"
+    "artifactName": "AnujNursingHome-SyncRouter-Setup-${version}.${ext}",
+    "compression": "store"
   }
 }
