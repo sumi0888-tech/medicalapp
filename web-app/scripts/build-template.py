@@ -12,6 +12,9 @@ for p in dst.rglob('*.html'):
  import re
  s=re.sub(r'<button[^>]*data-action="reset-demo"[^>]*>.*?</button>','',s,flags=re.S)
  s=re.sub(r'(name="(?:registration|mobile|username|password|otp)"[^>]*?) value="[^"]*"','\\1',s)
+ if p.parent.name=="admin" and p.name=="login.html":
+  s=s.replace('<!-- MFA -->','')
+  s=s.replace('<button class="btn" type="submit">','<div class="field"><label for="totp">Authenticator code (production)</label><input name="totp" id="totp" inputmode="numeric" autocomplete="one-time-code"></div><button class="btn" type="submit">',1)
  p.write_text(s)
 for name in ('server-store.js','patient.js','admin.js','booking.js','components.js'):
  p=root/'web-app/template-overrides'/name

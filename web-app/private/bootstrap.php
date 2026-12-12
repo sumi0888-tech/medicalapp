@@ -31,3 +31,11 @@ function recordCaptured(string $orderId,string $paymentId):array{
  if(($payment['status']??'')!=='captured'||($payment['order_id']??'')!==$orderId||($payment['currency']??'')!=='INR')fail('Payment capture not confirmed',409);
  return tx(function()use($orderId,$paymentId,$payment){$o=one('SELECT * FROM payment_orders WHERE id=?',[$orderId]);if(!$o||$o['amount_paise']!=(int)$payment['amount'])throw new RuntimeException('Payment amount mismatch');$a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$o['appointment_id']]);if($a['payment_status']==='PAID'){if($a['payment_id']!==$paymentId)throw new RuntimeException('Conflicting payment');return $a;}if($a['status']!=='PAYMENT_PENDING'||$a['amount_paise']!=$o['amount_paise'])throw new RuntimeException('Invalid payment state');q("UPDATE appointments SET status='AWAITING_SYNC',payment_status='PAID',payment_id=? WHERE id=?",[$paymentId,$a['id']]);enqueue('appointment',['id'=>$a['id'],'patient_id'=>$a['patient_id'],'doctor_id'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount_paise'=>(int)$a['amount_paise'],'payment_id'=>$paymentId]);return one('SELECT * FROM appointments WHERE id=?',[$a['id']]);});
 }
+
+function totpStep(string $secret,string $code):?int{
+ if(!preg_match('/^[0-9]{6}$/',$code))return null;
+ $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';$bits=0;$buffer=0;$key='';
+ foreach(str_split(strtoupper(rtrim($secret,'='))) as $char){$v=strpos($alphabet,$char);if($v===false)return null;$buffer=($buffer<<5)|$v;$bits+=5;if($bits>=8){$bits-=8;$key.=chr(($buffer>>$bits)&255);$buffer&=(1<<$bits)-1;}}
+ if(strlen($key)<16)return null;$now=intdiv(time(),30);
+ foreach([-1,0,1] as $offset){$step=$now+$offset;$h=hash_hmac('sha1',pack('N2',0,$step),$key,true);$at=ord($h[19])&15;$n=(unpack('N',substr($h,$at,4))[1]&0x7fffffff)%1000000;if(hash_equals(str_pad((string)$n,6,'0',STR_PAD_LEFT),$code))return $step;}return null;
+}
