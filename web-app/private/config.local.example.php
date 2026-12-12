@@ -1,5 +1,6 @@
 <?php
 return [
+    'APP_DEBUG' => '0', // Set 1 only for local synthetic-data debugging; details remain in server logs.
     'APP_ENV' => 'development', // development uses synthetic OTP and test payment
     'DB_DSN' => 'mysql:host=127.0.0.1;port=3306;dbname=medical_web;charset=utf8mb4',
     'DB_USER' => 'medical_web',

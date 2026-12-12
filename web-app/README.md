@@ -22,3 +22,5 @@ No frontend compilation, Node.js, Python, Composer, or generated template is req
 No patient data, credentials or payment secrets should be committed. The site stays on the implementation-plan branch. Production deployment requires validation and the private folder next to public_html.
 
 API request handlers now live in private/actions/ (one file per operation). The public API dispatcher checks the operation against an allowlist. Browser forms submit ordinary POST requests; payment checkout uses a short jQuery AJAX handler. JSON API consumers including the router continue to use the existing endpoints.
+
+For XAMPP/Apache, set the virtual host document root directly to web-app/public. Do not expose the private directory as a subfolder of htdocs. For local debugging set APP_DEBUG to 1 only in development; error details go to the PHP error log, not a patient's browser.
