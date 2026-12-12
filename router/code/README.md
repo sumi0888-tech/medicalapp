@@ -3,4 +3,4 @@ Development: create local MySQL database and run db/router-schema/test-mysql scr
 
 Windows build: run the manually triggered Build Windows router workflow on this branch. It bundles the Node runtime, required modules, WinSW and Electron into an NSIS installer. Windows installation and service account permissions are not validated here; do not treat the artifact as production ready. First launch configuration before service starts successfully, then start from UI. Actual SQL Server adapter fails closed.
 
-The worker retries from the hosted durable outbox after restart; the local booking unique key and transaction prevent duplicate tokens. Current implementation uses full master refresh and repeated token snapshots; incremental change tracking and durable local outbox remain pending.
+The worker retries from the hosted durable outbox after restart; the local booking unique key and transaction prevent duplicate tokens. The local transactional token outbox retains unacknowledged token updates after restart. Current master refresh and token snapshots are full; incremental change tracking remains pending.
