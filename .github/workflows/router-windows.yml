@@ -1,6 +1,9 @@
 name: Build Windows router
 on:
   workflow_dispatch:
+  push:
+    branches: [implementation-plan]
+    paths: ["router/code/**", ".github/workflows/router-windows.yml"]
 jobs:
   build:
     runs-on: windows-latest

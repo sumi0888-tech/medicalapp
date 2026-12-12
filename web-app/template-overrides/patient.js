@@ -28,10 +28,11 @@
  if(kind==='otp'){const flow=JSON.parse(sessionStorage.getItem('anh-auth-flow')||'{}');ANH.api('signup',{patient:flow.patient,otp:values.otp});sessionStorage.removeItem('anh-auth-flow');location.href='dashboard.html'}
  if(kind==='booking'){data.draft=BookingUI.read();ANH.save();location.href='review.html'}
  if(kind==='review'){const a=ANH.book(data.draft);location.href=a.amount?'payment.html?id='+a.id:'confirmation.html?id='+a.id}
- if(kind==='payment'){const a=item();if(!a)throw Error('Booking missing');ANH.api('test-payment',{id:a.id});location.href='confirmation.html?id='+a.id}
+ if(kind==='payment'){const a=item();if(!a)throw Error('Booking missing');const o=ANH.api('payment-order',{id:a.id});if(o.test){ANH.api('test-payment',{id:a.id});location.href='confirmation.html?id='+a.id}else{const launch=()=>new Razorpay({...o,name:'Anuj Nursing Home',handler:r=>{try{ANH.api('payment-verify',r);location.href='confirmation.html?id='+a.id}catch(err){UI.error(f,err.message)}}}).open();if(window.Razorpay)launch();else{const script=document.createElement('script');script.src='https://checkout.razorpay.com/v1/checkout.js';script.onload=launch;script.onerror=()=>UI.error(f,'Payment checkout unavailable');document.head.append(script)}}}
  if(kind==='cancel'){ANH.api('cancel',{id:item()?.id});location.href='appointment-details.html?id='+item().id}
  if(kind==='profile')throw Error('Profile changes are managed by the clinic.')
  }catch(err){UI.error(f,err.message)}});
  document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const act=b.dataset.action;if(act==='resend-otp'){try{ANH.api('otp-request',{mobile:JSON.parse(sessionStorage.getItem('anh-auth-flow')||'{}').mobile});UI.toast('OTP requested.')}catch(e){UI.toast(e.message)}}if(act==='fail-payment')location.href='payment-failed.html';if(act==='simulate-sync')UI.toast('Awaiting clinic router');if(act==='refresh-queue')location.reload();if(act==='previous-page'){apptPage--;renderAppointments()}if(act==='next-page'){apptPage++;renderAppointments()}});
+ if(['queue','appointment-details','confirmation'].includes(page))setTimeout(()=>location.reload(),15000);
  window.addEventListener('pageshow',()=>{if(['dashboard','appointments','confirmation','appointment-details','queue'].includes(page))render()});
 })();
