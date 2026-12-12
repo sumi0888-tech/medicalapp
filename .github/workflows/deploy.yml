@@ -1,26 +1,28 @@
-name: Deploy website to Hostinger FTP
-
+name: Prepare medical portal deployment package
+# Deliberately no push-to-main FTP deployment: the old workflow uploaded the entire repository.
 on:
-  push:
-    branches:
-      - main
-
+  workflow_dispatch:
 jobs:
-  deploy:
+  package:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Upload files to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          port: 21
-          protocol: ftp
-          local-dir: ./
-          server-dir: /public_html/
-          dangerous-clean-slate: false
+          php-version: '8.3'
+          extensions: pdo_mysql, curl
+      - name: Build and validate retained HTML template
+        run: |
+          python3 web-app/scripts/build-template.py
+          find web-app -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Stage public and private files separately
+        run: |
+          mkdir -p deploy-package/public_html deploy-package/private
+          cp -r web-app/public/. deploy-package/public_html/
+          cp -r web-app/private/. deploy-package/private/
+          test -f deploy-package/public_html/index.html
+          test -f deploy-package/private/bootstrap.php
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medical-web-deployment-package
+          path: deploy-package/
