@@ -6,3 +6,5 @@ Pending: actual SMS provider setup and Razorpay credentialed sandbox validation/
 Razorpay order creation, signature verification, captured amount/currency and order checks, and signed webhook handler added after the first successful CI run; not yet tested with gateway credentials.
 
 Local mock router now also records token payload in a transactional outbox before posting; retry drains the local outbox on every appointment cycle.
+
+Run 49026593608 passed mock integration after local outbox. The initial Windows build failed because NSIS does not know $PROGRAMDATA; corrected to all-users $APPDATA and added an install smoke check. Latest Windows build and final PHP tests pending. SMS relay and TOTP admin support are implemented but require provider/production validation. Portal CMS content, widgets and menu settings persist in MySQL. Other clinic-owned mutations remain gated.
