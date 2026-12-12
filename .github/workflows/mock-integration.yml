@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: PHP syntax checks and build template
+      - name: PHP syntax checks
         run: |
           find web-app -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Prepare test schemas
@@ -42,7 +42,10 @@ jobs:
           DB_USER: root
           DB_PASSWORD: test-only-password
           SYNC_API_KEY: synthetic-test-key-only-do-not-use-production
+          APP_CONFIG_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          ADMIN_PASSWORD: synthetic-admin-password-1234
         run: |
+          php web-app/scripts/create-admin.php admin
           php -S 127.0.0.1:8080 -t web-app/public > /tmp/medical-php.log 2>&1 &
           sleep 2
           node router/code/tests/integration.cjs
