@@ -1,0 +1,292 @@
+[
+  {
+    "path": "index.html",
+    "title": "Home",
+    "area": "public"
+  },
+  {
+    "path": "about.html",
+    "title": "About Us",
+    "area": "public"
+  },
+  {
+    "path": "doctors.html",
+    "title": "Our Doctors",
+    "area": "public"
+  },
+  {
+    "path": "doctor-details.html",
+    "title": "Doctor Profile",
+    "area": "public"
+  },
+  {
+    "path": "services.html",
+    "title": "Our Services",
+    "area": "public"
+  },
+  {
+    "path": "pediatrics.html",
+    "title": "Paediatric Services",
+    "area": "public"
+  },
+  {
+    "path": "gynaecology.html",
+    "title": "Obstetrics & Gynaecology",
+    "area": "public"
+  },
+  {
+    "path": "allergy.html",
+    "title": "Allergy Services",
+    "area": "public"
+  },
+  {
+    "path": "facilities.html",
+    "title": "Facilities & Infrastructure",
+    "area": "public"
+  },
+  {
+    "path": "contact.html",
+    "title": "Contact Us",
+    "area": "public"
+  },
+  {
+    "path": "privacy.html",
+    "title": "Privacy Information",
+    "area": "public"
+  },
+  {
+    "path": "cancellation-policy.html",
+    "title": "Cancellation & Refund Policy",
+    "area": "public"
+  },
+  {
+    "path": "patient/login.html",
+    "title": "Patient Login",
+    "area": "patient"
+  },
+  {
+    "path": "patient/otp.html",
+    "title": "Verify Mobile",
+    "area": "patient"
+  },
+  {
+    "path": "patient/register.html",
+    "title": "New Patient Registration",
+    "area": "patient"
+  },
+  {
+    "path": "patient/dashboard.html",
+    "title": "Overview",
+    "area": "patient"
+  },
+  {
+    "path": "patient/profile.html",
+    "title": "Patient Details",
+    "area": "patient"
+  },
+  {
+    "path": "patient/book-appointment.html",
+    "title": "Book Appointment",
+    "area": "patient"
+  },
+  {
+    "path": "patient/review.html",
+    "title": "Review Appointment",
+    "area": "patient"
+  },
+  {
+    "path": "patient/payment.html",
+    "title": "Demo Payment",
+    "area": "patient"
+  },
+  {
+    "path": "patient/payment-failed.html",
+    "title": "Payment Not Completed",
+    "area": "patient"
+  },
+  {
+    "path": "patient/confirmation.html",
+    "title": "Booking Received",
+    "area": "patient"
+  },
+  {
+    "path": "patient/appointments.html",
+    "title": "My Appointments",
+    "area": "patient"
+  },
+  {
+    "path": "patient/appointment-details.html",
+    "title": "Appointment Details",
+    "area": "patient"
+  },
+  {
+    "path": "patient/queue.html",
+    "title": "Current Queue",
+    "area": "patient"
+  },
+  {
+    "path": "patient/receipt.html",
+    "title": "Payment Receipt",
+    "area": "patient"
+  },
+  {
+    "path": "patient/slip.html",
+    "title": "Appointment Slip",
+    "area": "patient"
+  },
+  {
+    "path": "patient/visits.html",
+    "title": "Visit History",
+    "area": "patient"
+  },
+  {
+    "path": "patient/visit-details.html",
+    "title": "Visit Details",
+    "area": "patient"
+  },
+  {
+    "path": "patient/payments.html",
+    "title": "Payment History",
+    "area": "patient"
+  },
+  {
+    "path": "patient/cancel.html",
+    "title": "Request Cancellation",
+    "area": "patient"
+  },
+  {
+    "path": "patient/notifications.html",
+    "title": "Notifications",
+    "area": "patient"
+  },
+  {
+    "path": "patient/account.html",
+    "title": "My Registration",
+    "area": "patient"
+  },
+  {
+    "path": "admin/login.html",
+    "title": "Admin Login",
+    "area": "admin"
+  },
+  {
+    "path": "admin/dashboard.html",
+    "title": "Dashboard",
+    "area": "admin"
+  },
+  {
+    "path": "admin/patients.html",
+    "title": "Patients",
+    "area": "admin"
+  },
+  {
+    "path": "admin/patient-edit.html",
+    "title": "Patient Registration",
+    "area": "admin"
+  },
+  {
+    "path": "admin/patient-details.html",
+    "title": "Patient Details",
+    "area": "admin"
+  },
+  {
+    "path": "admin/appointments.html",
+    "title": "Appointments",
+    "area": "admin"
+  },
+  {
+    "path": "admin/appointment-create.html",
+    "title": "Create Appointment",
+    "area": "admin"
+  },
+  {
+    "path": "admin/appointment-details.html",
+    "title": "Appointment Details",
+    "area": "admin"
+  },
+  {
+    "path": "admin/payments.html",
+    "title": "Online Payments",
+    "area": "admin"
+  },
+  {
+    "path": "admin/payment-details.html",
+    "title": "Payment Details",
+    "area": "admin"
+  },
+  {
+    "path": "admin/doctors.html",
+    "title": "Doctors",
+    "area": "admin"
+  },
+  {
+    "path": "admin/doctor-edit.html",
+    "title": "Doctor Details",
+    "area": "admin"
+  },
+  {
+    "path": "admin/schedule.html",
+    "title": "Doctor Schedule",
+    "area": "admin"
+  },
+  {
+    "path": "admin/pages.html",
+    "title": "Front-end Content",
+    "area": "admin"
+  },
+  {
+    "path": "admin/page-edit.html",
+    "title": "Edit Page Content",
+    "area": "admin"
+  },
+  {
+    "path": "admin/widgets.html",
+    "title": "Homepage Widgets",
+    "area": "admin"
+  },
+  {
+    "path": "admin/menus.html",
+    "title": "Menus",
+    "area": "admin"
+  },
+  {
+    "path": "admin/configuration.html",
+    "title": "Configurations",
+    "area": "admin"
+  },
+  {
+    "path": "admin/razorpay.html",
+    "title": "Razorpay Configuration",
+    "area": "admin"
+  },
+  {
+    "path": "admin/sms.html",
+    "title": "TXLY SMS Configuration",
+    "area": "admin"
+  },
+  {
+    "path": "admin/security.html",
+    "title": "Admin Login & reCAPTCHA",
+    "area": "admin"
+  },
+  {
+    "path": "admin/sync.html",
+    "title": "Clinic Sync Queue",
+    "area": "admin"
+  },
+  {
+    "path": "admin/cache.html",
+    "title": "Public HTML Cache",
+    "area": "admin"
+  },
+  {
+    "path": "components.html",
+    "title": "UI Components",
+    "area": "public"
+  },
+  {
+    "path": "page-directory.html",
+    "title": "All Mockup Pages",
+    "area": "public"
+  }
+]

@@ -1,0 +1,1 @@
+{"success":true,"appointments":[{"id":"AN7K2P9X","status":"Pending Clinic Verification","appointment_date":"2026-11-02","physician_id":"deepak","patient":{"portal_id":"p1","clinic_registration_no":"ANH45218","name":"Aarav Demo"},"payment":{"status":"Paid","amount":500,"currency":"INR","gateway":"razorpay","payment_id":"pay_DEMO_ONLY"},"followup_of":null}]}
