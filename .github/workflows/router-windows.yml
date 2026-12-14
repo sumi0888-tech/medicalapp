@@ -1,0 +1,64 @@
+name: Build Windows router
+on:
+  workflow_dispatch:
+  push:
+    branches: [implementation-plan]
+    paths: ["router/code/**", ".github/workflows/router-windows.yml"]
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: router/code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - name: Bundle worker runtime and WinSW
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer/runtime
+          Copy-Item (Get-Command node.exe).Source installer/runtime/node.exe
+          Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile installer/runtime/AnujClinicSyncRouter.exe
+          Copy-Item installer/AnujClinicSyncRouter.xml installer/runtime/
+          New-Item -ItemType Directory -Force installer/worker-deps
+          Copy-Item package.json installer/worker-deps/package.json
+          npm install --omit=dev --prefix installer/worker-deps
+      - name: Stage Electron application and worker
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer/stage/resources/app,installer/stage/resources/worker,dist
+          Copy-Item node_modules/electron/dist/* installer/stage/ -Recurse -Force
+          Copy-Item desktop,src,package.json installer/stage/resources/app/ -Recurse -Force
+          Copy-Item installer/worker-deps/node_modules installer/stage/resources/app/ -Recurse -Force
+          Copy-Item src,installer/worker-deps/node_modules installer/stage/resources/worker/ -Recurse -Force
+          Copy-Item installer/runtime installer/stage/resources/ -Recurse -Force
+      - name: Compile direct Windows installer
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis /V2 installer/direct.nsi
+          if ($LASTEXITCODE -ne 0) { throw "NSIS compilation failed" }
+      - name: Clean Windows install smoke check
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/AnujNursingHome-SyncRouter-Setup-*.exe | Select-Object -First 1
+          if (!$setup) { throw "Setup file missing" }
+          $target = "$env:ProgramFiles\Anuj Nursing Home Sync Router"
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer exited $($proc.ExitCode)" }
+          Get-Service AnujClinicSyncRouter -ErrorAction Stop
+          if (!(Test-Path "$target\resources\runtime\node.exe")) { throw "Bundled Node missing" }
+          & "$target\resources\runtime\node.exe" --version
+          if (!(Test-Path "$target\resources\worker\src\worker.js")) { throw "Worker missing" }
+          Get-FileHash $setup.FullName -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AnujNursingHome-SyncRouter-Windows
+          path: router/code/dist/*.exe

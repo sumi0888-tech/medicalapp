@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('router',{status:()=>ipcRenderer.invoke('router:status'),service:a=>ipcRenderer.invoke('router:service',a),config:()=>ipcRenderer.invoke('router:config'),save:c=>ipcRenderer.invoke('router:save',c)});

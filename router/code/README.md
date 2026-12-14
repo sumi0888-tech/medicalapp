@@ -1,0 +1,6 @@
+# Clinic Sync Router
+Development: create local MySQL database and run db/router-schema/test-mysql scripts. Copy config.example.json to ProgramData/AnujClinicRouter/config.json (or set ROUTER_DATA_DIR), configure credentials, npm install and npm start. npm test is dependency-free. Electron monitor: npm run desktop. Run monitor elevated to save protected ProgramData settings or control Windows service. Passwords are stored in an ACL-protected file, not encrypted; production requires stronger secret storage.
+
+Windows build: run the manually triggered Build Windows router workflow on this branch. It bundles the Node runtime, required modules, WinSW and Electron into an NSIS installer. Windows installation and service account permissions are not validated here; do not treat the artifact as production ready. First launch configuration before service starts successfully, then start from UI. Actual SQL Server adapter fails closed.
+
+The worker retries from the hosted durable outbox after restart; the local booking unique key and transaction prevent duplicate tokens. The local transactional token outbox retains unacknowledged token updates after restart. Current master refresh and token snapshots are full; incremental change tracking remains pending.
