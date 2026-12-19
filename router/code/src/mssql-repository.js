@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const PROCEDURES = ['patients','doctors','register','appointment','cancel','tokens','appointmentStatuses'];
 const REQUIRED_QUERY_FILES = ['patients','doctors','register','appointment'];
 
@@ -33,6 +34,7 @@ class SqlServerRepository {
         this.pool=null;
         this.queryDirectory=path.join(dataDir,'sql-queries');
         this.queries=null;
+        this.mappingReady=false;
     }
     loadQueries() {
         const queries=Object.create(null);
@@ -44,12 +46,32 @@ class SqlServerRepository {
                 if(e.code==='ENOENT' && !REQUIRED_QUERY_FILES.includes(name)) continue;
                 throw invalid('SQL_QUERY_FILE_MISSING');
             }
+            if (/ROUTER_DRAFT/i.test(sql)) throw invalid('SQL_QUERY_DRAFT_NOT_APPROVED');
             if (!sql.trim() || /^\s*GO(?:\s+\d+)?\s*(?:--.*)?$/im.test(sql)) throw invalid('INVALID_SQL_QUERY_FILE');
             queries[name]=sql;
         }
         return queries;
     }
+    queryFingerprint() {
+        if(!this.queries) return null;
+        return crypto.createHash('sha256').update(JSON.stringify(this.queries)).digest('hex');
+    }
+    async testConnection() {
+        const c=this.config;
+        if(!this.pool) {
+            const sql=this.driver || require('mssql');
+            this.pool=new sql.ConnectionPool({
+                server:c.host, port:Number(c.port||1433), database:c.database, user:c.user,password:c.password,
+                connectionTimeout:15000,requestTimeout:20000,
+                options:{ encrypt:true,trustServerCertificate:false,...c.options }
+            });
+            await this.pool.connect();
+        }
+        const result=await this.pool.request().query('SELECT 1 AS connected');
+        if(Number(result.recordset?.[0]?.connected)!==1) throw invalid('SQL_CONNECTION_TEST_FAILED');
+    }
     async test() {
+        this.mappingReady=false;
         const c=this.config;
         if (c.schemaApproved!==true) throw invalid('SQL_MAPPING_NOT_APPROVED');
         const mode=c.queryMode??'procedures';
@@ -63,30 +85,22 @@ class SqlServerRepository {
         } else {
             throw invalid('INVALID_SQL_QUERY_MODE');
         }
-        if(!this.pool) {
-            const sql=this.driver || require('mssql');
-            this.pool=new sql.ConnectionPool({
-                server:c.host, port:Number(c.port||1433), database:c.database, user:c.user,password:c.password,
-                connectionTimeout:15000,requestTimeout:20000,
-                options:{ encrypt:true,trustServerCertificate:false,...c.options }
-            });
-            await this.pool.connect();
-        }
-        if (this.queries) {
-            const result=await this.pool.request().query('SELECT 1 AS connected');
-            if(Number(result.recordset?.[0]?.connected)!==1) throw invalid('SQL_CONNECTION_TEST_FAILED');
-            return;
-        }
+        if (this.queries && c.queryFingerprint && c.queryFingerprint!==this.queryFingerprint())
+            throw invalid('SQL_QUERY_CHANGED_REVALIDATE');
+        await this.testConnection();
+        if (this.queries) {this.mappingReady=true;return;}
         for (const name of PROCEDURES) {
             const result=await this.pool.request().input('procedure',c.procedures[name]).query("SELECT HAS_PERMS_BY_NAME(@procedure, 'OBJECT', 'EXECUTE') AS allowed");
             if(Number(result.recordset?.[0]?.allowed)!==1) throw invalid('SQL_PROCEDURE_PERMISSION_MISSING');
         }
+        this.mappingReady=true;
     }
     async execute(name, params={}) {
-        if(!this.pool || !PROCEDURES.includes(name)) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        if(!this.mappingReady || !this.pool || !PROCEDURES.includes(name)) throw invalid('SQL_MAPPING_NOT_APPROVED');
         const statement=this.queries ? this.queries[name] : this.config.procedures?.[name];
         if(!statement) {
-            if(this.queries && (name==='tokens' || name==='appointmentStatuses')) return [];
+            if(this.queries && name==='appointmentStatuses') return [];
+            if(this.queries && name==='tokens') throw invalid('SQL_RUNNING_TOKEN_NOT_CONFIGURED');
             throw invalid('SQL_QUERY_NOT_CONFIGURED');
         }
         const request=this.pool.request();
@@ -124,6 +138,7 @@ class SqlServerRepository {
             return {id:identifier(a.id),status:a.status};
         });
     }
-    async close() { if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }
+    async close() { this.mappingReady=false; if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }
 }
 module.exports=SqlServerRepository;
+

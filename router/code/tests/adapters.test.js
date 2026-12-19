@@ -11,7 +11,7 @@ function fakeDriver(allowed=1){
         async close(){}
         request(){
             const params={};
-            return {input(k,v){params[k]=v;return this;},async query(sql){calls.push(['query',sql,{...params}]);return {recordset:[{allowed}]};},async execute(name){
+            return {input(k,v){params[k]=v;return this;},async query(sql){calls.push(['query',sql,{...params}]);return {recordset:[{allowed,connected:1}]};},async execute(name){
                 calls.push([name,{...params}]);
                 const data={
                     [procedures.patients]:[{id:'p1',registration:'R1',mobile:'9000000000',name:'Demo',details:'{}'}],
@@ -34,7 +34,7 @@ function fakeDriver(allowed=1){
 }
 test('SQL mapping verifies all procedure permissions and defaults to encrypted transport',async()=>{
     const {driver,calls}=fakeDriver();const repo=new SqlServerRepository(sqlConfig,driver);
-    try{await repo.test();assert.equal(calls.filter(c=>c[0]==='query').length,7);
+    try{await repo.test();assert.equal(calls.filter(c=>c[0]==='query').length,8);
     assert.deepEqual(calls[0][1],{encrypt:true,trustServerCertificate:false});
     const masters=await repo.masters();assert.equal(masters.patients[0].registration,'R1');assert.equal(masters.doctors[0].active,1);
     await repo.register({id:'p2',name:'Demo2',mobile:'9000000001'});await repo.cancel({id:'b1'});
@@ -88,10 +88,18 @@ test('SQL file mode loads local approved batches, binds parameters and skips unc
         assert.deepEqual(await repo.appointment({id,patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:40000}),{id,clinic_id:'c1',token:4});
         assert.equal(calls[1].sql,sqls.appointment);
         assert.equal(calls[1].params.web_booking_id,id);
-        assert.deepEqual(await repo.tokens(),[]);
+        await assert.rejects(repo.tokens(),/SQL_RUNNING_TOKEN_NOT_CONFIGURED/);
         assert.deepEqual(await repo.appointmentStatuses(),[]);
         await assert.rejects(repo.cancel({id}),/SQL_QUERY_NOT_CONFIGURED/);
         fs.unlinkSync(path.join(dir,'register.sql'));
         await assert.rejects(repo.test(),/SQL_QUERY_FILE_MISSING/);
     }finally{await repo.close();fs.rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('SQL connectivity can be checked without schema approval; sync still fails closed',async()=>{
+    const {driver,calls}=fakeDriver();const repo=new SqlServerRepository({...sqlConfig,schemaApproved:false},driver);
+    try{await repo.testConnection();assert.equal(calls.length,2);assert.match(calls[1][1],/SELECT 1/);
+        await assert.rejects(repo.test(),/SQL_MAPPING_NOT_APPROVED/);
+    }finally{await repo.close();}
 });

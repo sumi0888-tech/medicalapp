@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain}=require('electron'),fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process'),{promisify}=require('node:util'),{dir,validate,createRepository}=require('../src/config');
+const {app,BrowserWindow,ipcMain,shell}=require('electron'),fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process'),{promisify}=require('node:util'),{dir,validate,createRepository}=require('../src/config');
 const {controller}=require('../src/service-control'),{dashboardHealth}=require('../src/dashboard-health');
 const control=controller(promisify(execFile));
 const safeRead=(file,fallback)=>{try{return fs.readFileSync(path.join(dir,file),'utf8')}catch{return fallback}};
@@ -9,13 +9,74 @@ ipcMain.handle('router:status',async()=>{
     const configured=!!(config.apiUrl&&config.apiKey&&config.database?.host&&config.database?.database&&config.database?.user);
     return {windows,status,health:dashboardHealth(windows,status,configured,config.intervals),provider:config.provider||'',configured,logs:safeRead('router.log','').split('\n').slice(-100).join('\n')};
 });
-ipcMain.handle('router:service',async(_,action)=>control.run(action));
-ipcMain.handle('router:config',()=>{let c={};try{c=JSON.parse(safeRead('config.json','{}').replace(/^\uFEFF/,''))}catch{}return{provider:c.provider||'mysql',apiUrl:c.apiUrl||'',development:!!c.development,database:{host:c.database?.host||'localhost',port:c.database?.port||3306,database:c.database?.database||'',user:c.database?.user||''},intervals:c.intervals||{}};});
-ipcMain.handle('router:save',async(_,c)=>{if(!['mysql','mssql'].includes(c.provider)||typeof c.apiUrl!=='string'||!c.database?.host||!c.database?.database||!c.database?.user)throw Error('Complete configuration required');const prior=JSON.parse(safeRead('config.json','{}').replace(/^\uFEFF/,''));const u=new URL(c.apiUrl);if(u.protocol!=='https:'&&!(c.development&&['localhost','127.0.0.1'].includes(u.hostname)))throw Error('HTTPS required');const key=c.apiKey||prior.apiKey;if(!key||key.length<32)throw Error('API key must be at least 32 characters');const same=prior.provider===c.provider;
-const sameConnection=same&&prior.database?.host===c.database.host&&Number(prior.database?.port)===Number(c.database.port)&&prior.database?.database===c.database.database&&prior.database?.user===c.database.user;
-const database={...(same?prior.database:{}),host:c.database.host,port:Number(c.database.port),database:c.database.database,user:c.database.user,password:c.database.password||(sameConnection?prior.database?.password:'')||''};
-if(!sameConnection&&c.provider==='mssql')database.schemaApproved=false;
-const cfg=validate({provider:c.provider,development:!!c.development,apiUrl:c.apiUrl,apiKey:key,database,intervals:{appointments:15,tokens:5,masters:300,heartbeat:60,...(prior.intervals||{})}});
-const r=createRepository(cfg);try{await r.test();await new (require('../src/sync').Api)(cfg).request('heartbeat',{});}finally{await r.close();}fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'config.tmp'),JSON.stringify(cfg,null,2),{mode:0o600});fs.renameSync(path.join(dir,'config.tmp'),path.join(dir,'config.json'));return true;});
+const {composeConfig,testConnectivity}=require('../src/setup');
+const {Api}=require('../src/sync');
+let setupBusy=false;
+async function withSetup(fn){
+    if(setupBusy)throw Error('Another setup operation is running');
+    setupBusy=true;
+    try{return await fn();}finally{setupBusy=false;}
+}
+async function ensureStopped(){
+    const s=await control.query();
+    if(s.installed!==false && s.state!=='stopped')throw Error('Stop the Windows service before saving or validating settings.');
+}
+function saveConfig(cfg){
+    fs.mkdirSync(dir,{recursive:true});
+    const tmp=path.join(dir,'config.'+process.pid+'.tmp');
+    try{
+        fs.writeFileSync(tmp,JSON.stringify(cfg,null,2),{mode:0o600,flag:'wx'});
+        fs.renameSync(tmp,path.join(dir,'config.json'));
+    }finally{fs.rmSync(tmp,{force:true});}
+}
+ipcMain.handle('router:service',async(_,action)=>{
+    if(setupBusy)throw Error('Wait for configuration to finish.');
+    if(action!=='stop'){
+        const cfg=validate(parse('config.json'));
+        if(cfg.provider==='mssql'&&cfg.database.schemaApproved!==true)throw Error('SQL mappings are not approved. Validate them in Connection settings.');
+    }
+    return control.run(action);
+});
+ipcMain.handle('router:config',()=>{
+    const c=parse('config.json');
+    return {provider:c.provider||'mysql',apiUrl:c.apiUrl||'',development:!!c.development,
+        queryMode:c.database?.queryMode||(c.database?.procedures?'procedures':'files'),
+        schemaApproved:c.database?.schemaApproved===true,trustLocalCertificate:c.database?.options?.trustServerCertificate===true,
+        database:{host:c.database?.host||'localhost',port:c.database?.port||3306,database:c.database?.database||'',user:c.database?.user||''},intervals:c.intervals||{}};
+});
+ipcMain.handle('router:save',async(_,c)=>withSetup(async()=>{
+    await ensureStopped();
+    const cfg=composeConfig(c,parse('config.json'));
+    await testConnectivity(cfg,createRepository(cfg),new Api(cfg));
+    saveConfig(cfg);
+    return {schemaApproved:cfg.database.schemaApproved===true,provider:cfg.provider};
+}));
+ipcMain.handle('router:validate-mapping',async(_,confirmed)=>withSetup(async()=>{
+    if(confirmed!==true)throw Error('DBA review of the SQL mappings is required.');
+    await ensureStopped();
+    const current=validate(parse('config.json'));
+    if(current.provider!=='mssql')throw Error('Mapping validation is only for SQL Server.');
+    // Fail closed on revalidation: stale approval is not retained.
+    const unapproved={...current,database:{...current.database,schemaApproved:false}};
+    delete unapproved.database.queryFingerprint;
+    saveConfig(unapproved);
+    const cfg={...unapproved,database:{...unapproved.database,schemaApproved:true}};
+    const repo=createRepository(cfg);
+    try{
+        await repo.test();
+        // Validate read result shape locally. No writes to the clinic or API.
+        await repo.masters();
+        const fingerprint=repo.queryFingerprint();
+        if(fingerprint)cfg.database.queryFingerprint=fingerprint;
+        saveConfig(cfg);
+        return true;
+    }finally{await repo.close();}
+}));
+ipcMain.handle('router:open-queries',async()=>{
+    const folder=path.join(dir,'sql-queries');
+    fs.mkdirSync(folder,{recursive:true});
+    const error=await shell.openPath(folder);if(error)throw Error('Could not open SQL query folder.');
+});
 app.whenReady().then(make);app.on('window-all-closed',()=>app.quit());
+
 

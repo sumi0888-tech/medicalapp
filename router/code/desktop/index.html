@@ -50,6 +50,17 @@
       <label class="full">API key<input name="apiKey" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing"></label>
       <p class="full muted">Test the connection before saving. Stop the worker before editing the configuration, then restart it to apply changes.</p>
     </div></div>
+    <div class="card setting-section full" id="sql-mapping" hidden>
+      <h2>SQL Server mappings</h2>
+      <div class="field-grid">
+        <label>Mapping mode<select name="queryMode"><option value="files">Editable SQL files</option><option value="procedures">Stored procedures (existing configuration)</option></select></label>
+        <label class="check"><input type="checkbox" name="trustLocalCertificate"><span>Trust local test SQL certificate (development only)</span></label>
+        <p class="full muted" id="mapping-status">Save the connection first. SQL synchronization is blocked until approved queries are validated.</p>
+        <label class="full check"><input type="checkbox" id="mapping-confirm"><span>The DBA has tested and approved the read and write SQL mappings on a test database.</span></label>
+        <div class="full actions"><button type="button" class="btn secondary" id="open-queries">Open SQL query folder</button><button type="button" class="btn secondary" id="validate-mapping">Validate approved mappings</button></div>
+        <p class="full action-message" id="mapping-message" role="status"></p>
+      </div>
+    </div>
     <div class="full form-footer"><button type="submit" id="save" class="btn primary">Test connections and save</button><p id="message" class="action-message" role="status" aria-live="polite"></p></div>
   </form>
 </section>
@@ -62,3 +73,4 @@
 <script src="renderer.js"></script>
 </body>
 </html>
+

@@ -23,3 +23,11 @@ Each write procedure must be transactional and idempotent. The appointment proce
 - Run only one active router per clinic/API scope. Never run both providers against the same hosted queue.
 - Verify procedure output shapes, patient and doctor mapping, two separate bookings for the same doctor/date, repeated booking ID, cancellation, and actual running-token change in the test database before use with real data.
 - No SQL Server connection, real schema, or Windows service installation has been verified in this change. Actual query/stored procedure implementation is the remaining clinic-specific work.
+
+
+## Windows installer query pack
+The public installer includes generic placeholders. A private, DBA-approved SQL
+pack may be supplied to the local build script via -ClinicSqlZip. The installer
+copies them into ProgramData/AnujClinicRouter/sql-queries without overwriting
+existing files. Run the approved database setup script manually on a test copy.
+The connectivity check is independent of mapping approval.

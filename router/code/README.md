@@ -12,8 +12,31 @@ One shared router, two database adapters. Choose a provider in the private confi
 ## Clinic SQL Server
 Copy config.mssql.example.json instead (or retain a separately protected profile outside the repo). The SQL Server adapter uses approved, parameterized stored procedures, not guessed clinic queries. The DBA must supply the real mappings described in db/router-schema/sql/README.md. Configure those procedure names, grant restricted EXECUTE, and set schemaApproved=true only after review. Startup checks mapping/permissions and will fail closed otherwise. The same sync loop, outbox/ACK protocol, logging, patient/doctor sync and token update are shared with MySQL.
 
-## Windows installation
-Run the manually triggered Build Windows router workflow to bundle Node, both adapters, WinSW and Electron into the NSIS installer. Windows installation and service-account permissions still need actual Windows verification. Run elevated for protected ProgramData settings and service control. Passwords are stored in an ACL-protected file, not encrypted; production requires stronger secret storage.
+## Windows installation — one command
+
+From a current checkout on a Windows x64 build computer with Git and Node.js 22+
+installed, run:
+
+```powershell
+cd C:\Code\medicalapp\router\code
+powershell.exe -NoProfile -File .\build-windows.ps1
+```
+
+The script installs dependencies without blocked npm lifecycle scripts, runs the
+unit tests, downloads Electron from its official release and verifies SHA256,
+bundles local Node, WinSW and both database drivers, stages generic SQL placeholder files
+and compiles NSIS. It attempts to install NSIS through Chocolatey/winget if
+missing; administrator approval or manual installation may be required.
+It never modifies clinic databases or installs the generated EXE automatically.
+
+For a private clinic SQL query ZIP, use the same script with `-ClinicSqlZip PATH_TO_PRIVATE_ZIP`. Do not upload a private clinic-specific installer publicly.
+
+The setup is written to `dist/AnujNursingHome-SyncRouter-Setup-0.1.1.exe`.
+The GitHub Windows workflow invokes the same script and smoke-checks installation.
+The installer is unsigned; trusted code signing remains a separate release step.
+Install over the existing version to retain ProgramData/config.json and SQL files.
+Open the desktop shortcut as administrator for configuration and service control.
+Clinic PCs do not need a separate Node or Electron installation.
 
 ## Reliability
 The worker retries the hosted durable outbox after restart. MySQL uses a unique booking key, transaction and local token outbox; SQL Server procedures must enforce equivalent transaction/idempotency guarantees. Token updates precede ACK. Master and token snapshots are full; incremental change tracking remains pending. Real SQL Server procedures and live integration are not validated yet.
@@ -23,8 +46,9 @@ Maintain both adapters in this repository and the same pull request. Provider-sp
 
 ### SQL Server: editable local SQL files (alternative to stored procedures)
 
-Keep approved clinic-specific queries off Git. In the private Windows config,
-set `database.queryMode` to `"files"`. Create the following UTF-8 files in
+The installer seeds editable **draft** files without overwriting local files. The public build includes only generic placeholders; a private pack can be supplied when building locally.
+New SQL Server connections default to file mode. Keep approved clinic-specific queries
+that contain private deployment details off Git. Complete the following UTF-8 files in
 `C:\ProgramData\AnujClinicRouter\sql-queries\` (or `ROUTER_DATA_DIR/sql-queries`).
 Use the same input parameters and result columns as the stored-procedure contract
 in `db/router-schema/sql/README.md`. Each file is one complete SQL batch,
@@ -44,13 +68,22 @@ The registration/appointment write batches must commit business changes and
 durable web-reference mappings atomically; the appointment batch also owns
 approved captured-payment recording and must return the existing booking on retry.
 Do not mark a booking as free or paid using an unverified payment query.
-Keep `schemaApproved: false` until the mapped batches are approved in an isolated
-test database. The connection check verifies connectivity and required file
-presence, not SQL correctness, write permissions, or production readiness.
+Connection settings can be tested and saved before SQL mapping approval. Stop the
+service, save the connection, complete the files (see sql-queries/README.txt), run
+the approved private mapping table setup script in SSMS on an approved test database, and have the
+DBA test the write paths. Then confirm review and click Validate approved mappings.
+The validation checks required files and patient/doctor result shapes; it does not
+execute registration, appointment or payment writes. Draft-tagged batches cannot
+be activated. The worker remains blocked until approval. A changed approved
+file fingerprint requires revalidation. The missing running-token query is surfaced
+as an error, not an online sync. Do not infer it from the last booked token.
+SQL Server 2008/TLS compatibility and actual clinic integration still need
+Windows/SQL Server testing. Restrict the local certificate override to loopback
+development; never trust an unverified remote server.
 Keep the configuration directory and SQL files restricted to administrators
 and the service identity; files execute with the router's database permissions.
-Restart the worker after editing SQL files. Default stored-procedure mode and the
-MySQL adapter are unchanged.
+Restart the worker after editing SQL files. Existing approved stored-procedure configurations remain supported; the MySQL adapter is unchanged.
 
 ### Desktop service health
 The Overview tab displays the installed Windows service and the four synchronization streams separately. Green means a recent successful sync, red means a stopped worker or failed sync, and amber means starting, stale or unknown. Failed individual queue events are reported as failures even when the poll itself succeeded. The Restart button stops the one Windows service, waits for it to stop, starts it and checks its state; it does not create a second worker. Service controls require sufficient Windows permissions. In source mode restart the terminal worker manually.
+

@@ -1,13 +1,13 @@
 {
   "name": "anuj-clinic-sync-router",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "node src/worker.js",
     "desktop": "electron .",
     "test": "node --test tests/*.test.js",
-    "build:win": "electron-builder --win nsis"
+    "build:win": "powershell.exe -NoProfile -File build-windows.ps1"
   },
   "dependencies": {
     "mysql2": "^3.26.0",
@@ -55,4 +55,3 @@
     "compression": "store"
   }
 }
-

@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id),form=$('settings');
 const cards=Array.from(document.querySelectorAll('[data-operation]'));
 let reading=false,actionPending=false,savePending=false,lastService=null;
+function mappingVisibility(){ $('sql-mapping').hidden=form.elements.provider.value!=='mssql'; }
+function mappingStatus(approved){ $('mapping-status').textContent=approved?'SQL mappings approved. Changed query files must be revalidated.':'Connection can be saved now. SQL sync is blocked until DBA-approved mappings pass validation.'; }
 function say(id,value,type=''){const el=$(id);el.textContent=value;el.className='action-message '+type;}
 function show(tab){
     for(const button of document.querySelectorAll('[data-tab]')){
@@ -55,24 +57,37 @@ async function init(){
     try{
         const c=await window.router.config();
         for(const [k,v] of Object.entries({...c,...c.database,database:c.database.database})){
-            if(form.elements[k]&&k!=='development')form.elements[k].value=v;
+            if(form.elements[k]&&!['development','trustLocalCertificate','schemaApproved'].includes(k))form.elements[k].value=v;
         }
         form.elements.development.checked=c.development;
+        form.elements.trustLocalCertificate.checked=!!c.trustLocalCertificate;
+        mappingVisibility();mappingStatus(c.schemaApproved);
     }catch{say('message','Unable to read saved configuration.');}
     await refresh();
 }
-form.elements.provider.addEventListener('change',()=>{form.elements.port.value=form.elements.provider.value==='mssql'?1433:3306;});
+form.elements.provider.addEventListener('change',()=>{form.elements.port.value=form.elements.provider.value==='mssql'?1433:3306;mappingVisibility();mappingStatus(false);});
 form.addEventListener('submit',async e=>{
     e.preventDefault();if(savePending)return;savePending=true;$('save').disabled=true;
     say('message','Testing connections…','info');
     const v=Object.fromEntries(new FormData(form));
     try{
-        await window.router.save({provider:v.provider,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
-        say('message','Connections verified. Settings saved. Restart the service to apply.','success');
+        const result=await window.router.save({queryMode:v.queryMode,trustLocalCertificate:form.elements.trustLocalCertificate.checked,provider:v.provider,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
+        mappingStatus(result.schemaApproved);
+        say('message',result.provider==='mssql'&&!result.schemaApproved?'Connections verified and saved. Validate the SQL mappings before starting the service.':'Connections verified. Settings saved. Restart the service to apply.','success');
         form.elements.password.value='';form.elements.apiKey.value='';await refresh();
     }catch(err){say('message',err.message);}
     finally{savePending=false;$('save').disabled=false;}
 });
+$('open-queries').onclick=async()=>{try{await window.router.openQueries();}catch(err){say('mapping-message',err.message);}};
+$('validate-mapping').onclick=async()=>{
+    if(savePending)return;
+    if(!$('mapping-confirm').checked){say('mapping-message','Confirm DBA approval of the saved mappings first.');return;}
+    savePending=true;$('save').disabled=true;$('validate-mapping').disabled=true;
+    say('mapping-message','Validating the saved configuration…','info');
+    try{await window.router.validateMapping(true);mappingStatus(true);say('mapping-message','Mapping checks passed. You can start the service.','success');}
+    catch(err){mappingStatus(false);say('mapping-message',err.message);}
+    finally{savePending=false;$('save').disabled=false;$('validate-mapping').disabled=false;$('mapping-confirm').checked=false;await refresh();}
+};
 for(const action of ['start','stop','restart'])$(action).onclick=async()=>{
     if(actionPending)return;
     actionPending=true;controls();
@@ -85,3 +100,4 @@ for(const action of ['start','stop','restart'])$(action).onclick=async()=>{
 };
 $('refresh').onclick=refresh;$('logs-refresh').onclick=refresh;
 controls();init();setInterval(refresh,5000);
+
