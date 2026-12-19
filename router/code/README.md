@@ -51,3 +51,6 @@ Keep the configuration directory and SQL files restricted to administrators
 and the service identity; files execute with the router's database permissions.
 Restart the worker after editing SQL files. Default stored-procedure mode and the
 MySQL adapter are unchanged.
+
+### Desktop service health
+The Overview tab displays the installed Windows service and the four synchronization streams separately. Green means a recent successful sync, red means a stopped worker or failed sync, and amber means starting, stale or unknown. Failed individual queue events are reported as failures even when the poll itself succeeded. The Restart button stops the one Windows service, waits for it to stop, starts it and checks its state; it does not create a second worker. Service controls require sufficient Windows permissions. In source mode restart the terminal worker manually.

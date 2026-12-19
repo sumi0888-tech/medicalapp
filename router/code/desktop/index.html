@@ -1,2 +1,64 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anuj Nursing Home Sync Router</title><style>body{font:16px system-ui;background:#eef4f6;color:#153541;margin:0}header{background:#174a55;color:white;padding:22px 32px}main{max-width:1000px;margin:auto;padding:24px;display:grid;gap:20px}.card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px #132d3810}h1,h2{margin:0 0 12px}button{background:#176b70;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer;margin:4px}label{display:grid;gap:5px;font-size:14px}input,select{font:inherit;padding:9px;border:1px solid #b9cdd1;border-radius:6px;box-sizing:border-box;width:100%}form{display:grid;grid-template-columns:1fr 1fr;gap:12px}pre{white-space:pre-wrap;overflow:auto;max-height:260px;background:#142832;color:#e5f3ed;padding:15px;border-radius:6px}.full{grid-column:1/-1}#message{color:#a34b1d}</style></head><body><header><h1>Anuj Nursing Home</h1>Clinic Sync Router · Windows service monitoring</header><main><section class="card"><h2>Service dashboard</h2><button id="start">Start</button><button id="stop">Stop</button><button id="refresh">Refresh</button><pre id="status"></pre></section><section class="card"><h2>Connection settings</h2><form id="settings"><label>Provider<select name="provider"><option value="mysql">MySQL test clinic</option><option value="mssql">SQL Server (approved procedure mapping)</option></select></label><label>API URL<input name="apiUrl" required></label><label>Host<input name="host" required></label><label>Port<input name="port" type="number" required></label><label>Database<input name="database" required></label><label>User<input name="user" required></label><label>Password (blank retains existing)<input name="password" type="password"></label><label>API key (blank retains existing)<input name="apiKey" type="password"></label><label><span>Development mode (loopback test database/HTTP only)</span><input type="checkbox" name="development"></label><button type="submit">Test connections and save</button><div id="message" class="full" role="status"></div></form></section><section class="card"><h2>Recent logs (redacted)</h2><pre id="logs"></pre></section></main><script src="renderer.js"></script></body></html>
-
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anuj Nursing Home Sync Router</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="header">
+  <div class="brand"><div class="brand-icon" aria-hidden="true">+</div><div><span class="brand-name">Anuj Nursing Home</span><span class="brand-subtitle">Clinic Sync Router</span></div></div>
+  <div class="header-right"><span id="provider-label" class="provider">Not configured</span><button id="refresh" class="header-button" type="button">Refresh</button></div>
+</header>
+<nav class="tabs" aria-label="Router sections">
+  <button type="button" data-tab="dashboard" aria-current="page">Overview</button>
+  <button type="button" data-tab="settings">Connection settings</button>
+  <button type="button" data-tab="logs">Activity logs</button>
+</nav>
+<main>
+<section id="panel-dashboard">
+  <div class="page-title"><div><h1>Service overview</h1><p>Monitor connectivity and clinic synchronization.</p></div><div id="last-refresh" class="muted">Checking status…</div></div>
+  <div class="hero" id="service-banner" data-state="pending">
+    <div class="hero-status"><div class="service-orb" aria-hidden="true"><span>●</span></div><div><span class="eyebrow">Windows background service</span><h2 id="service-title">Checking router…</h2><p id="service-detail" class="muted">Reading service status.</p></div></div>
+    <div class="actions"><button id="start" type="button" class="btn secondary" disabled>Start</button><button id="stop" type="button" class="btn secondary" disabled>Stop</button><button id="restart" type="button" class="btn primary" disabled>Restart router</button></div>
+  </div>
+  <p id="action-message" class="action-message" role="status" aria-live="polite"></p>
+  <div id="configure-banner" class="notice" hidden><div><strong>Complete router setup</strong><p>Enter the local database and website API connection details.</p></div><button type="button" id="configure" class="btn primary">Configure router</button></div>
+  <h2 class="section-heading">Synchronization services</h2>
+  <div class="streams">
+    <article class="card stream-card" data-operation="appointments" data-state="pending"><div class="stream-top"><span class="stream-icon">A</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Appointments</h3><p>Online bookings and cancellations</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+    <article class="card stream-card" data-operation="tokens" data-state="pending"><div class="stream-top"><span class="stream-icon">#</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Tokens</h3><p>Queue and appointment status</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+    <article class="card stream-card" data-operation="masters" data-state="pending"><div class="stream-top"><span class="stream-icon">M</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Patient &amp; doctor data</h3><p>Master record synchronization</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+    <article class="card stream-card" data-operation="heartbeat" data-state="pending"><div class="stream-top"><span class="stream-icon">↔</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Website API</h3><p>Router heartbeat and API access</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+  </div>
+  <div class="card worker-data"><div><h3>Sync worker</h3><p>One Windows service runs all four synchronization tasks. Restarting the router restarts the worker.</p></div><button type="button" class="btn secondary" id="open-logs">View logs</button></div>
+</section>
+<section id="panel-settings" hidden>
+  <div class="page-title"><div><h1>Connection settings</h1><p>Configure the clinic database and website integration.</p></div></div>
+  <form id="settings" class="settings-grid">
+    <div class="card setting-section"><h2>Local database</h2><div class="field-grid">
+      <label class="full">Database provider<select name="provider"><option value="mysql">MySQL (test clinic)</option><option value="mssql">Microsoft SQL Server</option></select></label>
+      <label>Server / hostname<input name="host" required placeholder="127.0.0.1"></label><label>Port<input name="port" type="number" min="1" max="65535" required></label>
+      <label>Database name<input name="database" required></label><label>Username<input name="user" required autocomplete="off"></label>
+      <label class="full">Password <input name="password" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing"></label>
+      <label class="full check"><input type="checkbox" name="development"><span>Development mode (local test database only)</span></label>
+    </div></div>
+    <div class="card setting-section"><h2>Website sync API</h2><div class="field-grid">
+      <label class="full">API URL<input name="apiUrl" required type="url" placeholder="https://example.com/data/sync-service/v1/index.php"></label>
+      <label class="full">API key<input name="apiKey" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing"></label>
+      <p class="full muted">Test the connection before saving. Stop the worker before editing the configuration, then restart it to apply changes.</p>
+    </div></div>
+    <div class="full form-footer"><button type="submit" id="save" class="btn primary">Test connections and save</button><p id="message" class="action-message" role="status" aria-live="polite"></p></div>
+  </form>
+</section>
+<section id="panel-logs" hidden>
+  <div class="page-title"><div><h1>Activity logs</h1><p>Recent synchronization activity and errors.</p></div><button type="button" id="logs-refresh" class="btn secondary">Refresh logs</button></div>
+  <div class="card log-card"><pre id="logs" tabindex="0">Checking logs…</pre></div>
+</section>
+</main>
+<footer>Clinic Sync Router <span>•</span> Status refreshes every 5 seconds</footer>
+<script src="renderer.js"></script>
+</body>
+</html>
