@@ -10,7 +10,7 @@
     "build:win": "electron-builder --win nsis"
   },
   "dependencies": {
-    "mysql2": "^3.11.0",
+    "mysql2": "^3.26.0",
     "mssql": "^11.0.0"
   },
   "devDependencies": {
@@ -55,3 +55,4 @@
     "compression": "store"
   }
 }
+

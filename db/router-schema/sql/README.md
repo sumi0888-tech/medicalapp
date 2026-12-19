@@ -1,2 +1,25 @@
-# Actual clinic Microsoft SQL Server
-Placeholder for approved query mappings and stored procedure contracts; no invented schema or real data. Task 07 blocked pending clinic access.
+# Microsoft SQL Server clinic adapter — integration contract
+
+The actual clinic schema is not known. The router now provides a working stored-procedure client, **not** an invented clinic schema or a verified live integration. The SQL administrator must implement or map the seven procedures below in a disposable test database first. Procedure names in config.mssql.example.json are examples; change them to approved, schema-qualified names. Set schemaApproved=true only when the responsible DBA has verified the contracts. The adapter checks EXECUTE permission for every procedure.
+
+## Procedures (one result set; columns named exactly as below)
+All IDs exposed to the web are stable IDs. New patient/booking writes must preserve the web-generated reference (or maintain an explicit mapping to clinic-generated IDs). The admin must not expose unnecessary clinical details. JSON details are objects; fee and payment amounts are integer paise. Dates are DATE or YYYY-MM-DD.
+
+| Procedure config key | Bound inputs | Required result columns |
+|---|---|---|
+| patients | none | id, registration, mobile, name, details (JSON text) |
+| doctors | none | id, name, fee_paise, active (0/1), details (JSON text with specialty and off dates) |
+| register | web_patient_id, patient_name, mobile, details_json | id (web patient ID), registration (clinic-generated registration) |
+| appointment | web_booking_id, patient_id, doctor_id, visit_date, amount_paise, payment_id (nullable) | id (web booking ID), clinic_id, token (positive integer) |
+| cancel | web_booking_id | accepted (1 only after durable acceptance) |
+| tokens | none | doctor_id, visit_date, token (running consultation token) |
+| appointmentStatuses | none | id (web booking ID), status (COMPLETED or CANCELLED) |
+
+Each write procedure must be transactional and idempotent. The appointment procedure must return exactly the same clinic_id/token for repeated web_booking_id calls; a unique constraint or equivalent durable mechanism is required. Never allocate a second token on retry. Allocate tokens according to the clinic's real policy (the MySQL test adapter uses a doctor/date counter). Patient creation must also be idempotent. Cancellation acceptance is not final cancellation; publish CANCELLED only when confirmed by the clinic. The running token is distinct from the allocated patient token, and changes when clinic staff progress consultations. Empty result sets are valid for the read procedures, but writes must return the confirmation row. The router retries the hosted outbox until token update and ACK succeed; SQL procedures therefore must commit before returning.
+
+## Connection and testing
+- Use a dedicated restricted database account with EXECUTE permission on only these approved procedures, encrypted connection and trusted server certificate.
+- Configure database.host, port, database, user, password, options and procedures in the private Windows config.json. Keep SQL Server credentials on the clinic desktop.
+- Run only one active router per clinic/API scope. Never run both providers against the same hosted queue.
+- Verify procedure output shapes, patient and doctor mapping, two separate bookings for the same doctor/date, repeated booking ID, cancellation, and actual running-token change in the test database before use with real data.
+- No SQL Server connection, real schema, or Windows service installation has been verified in this change. Actual query/stored procedure implementation is the remaining clinic-specific work.

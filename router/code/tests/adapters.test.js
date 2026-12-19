@@ -1,0 +1,63 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const SqlServerRepository=require('../src/mssql-repository'),{validate}=require('../src/config');
+const {Synchronizer}=require('../src/sync');
+const procedures={patients:'dbo.Patients',doctors:'dbo.Doctors',register:'dbo.Register',appointment:'dbo.Appointment',cancel:'dbo.Cancel',tokens:'dbo.Tokens',appointmentStatuses:'dbo.Statuses'};
+const sqlConfig={host:'clinic',port:1433,database:'test',user:'router',password:'test-only',schemaApproved:true,procedures};
+function fakeDriver(allowed=1){
+    const calls=[],bookings=new Map();let next=1;
+    class Pool{
+        constructor(opts){calls.push(['connect-options',opts.options]);}
+        async connect(){}
+        async close(){}
+        request(){
+            const params={};
+            return {input(k,v){params[k]=v;return this;},async query(sql){calls.push(['query',sql,{...params}]);return {recordset:[{allowed}]};},async execute(name){
+                calls.push([name,{...params}]);
+                const data={
+                    [procedures.patients]:[{id:'p1',registration:'R1',mobile:'9000000000',name:'Demo',details:'{}'}],
+                    [procedures.doctors]:[{id:'d1',name:'Demo Doctor',fee_paise:50000,active:true,details:'{"off":[]}'}],
+                    [procedures.register]:[{id:params.web_patient_id,registration:'R2'}],
+                    [procedures.cancel]:[{accepted:1}],
+                    [procedures.tokens]:[{doctor_id:'d1',visit_date:new Date('2026-12-20T00:00:00Z'),token:2}],
+                    [procedures.appointmentStatuses]:[{id:'b1',status:'COMPLETED'}]
+                };
+                if(name===procedures.appointment){
+                    const id=params.web_booking_id;
+                    if(!bookings.has(id))bookings.set(id,{id,clinic_id:next,token:next++});
+                    return {recordset:[bookings.get(id)]};
+                }
+                return {recordset:data[name]};
+            }};
+        }
+    }
+    return {driver:{ConnectionPool:Pool},calls};
+}
+test('SQL mapping verifies all procedure permissions and defaults to encrypted transport',async()=>{
+    const {driver,calls}=fakeDriver();const repo=new SqlServerRepository(sqlConfig,driver);
+    try{await repo.test();assert.equal(calls.filter(c=>c[0]==='query').length,7);
+    assert.deepEqual(calls[0][1],{encrypt:true,trustServerCertificate:false});
+    const masters=await repo.masters();assert.equal(masters.patients[0].registration,'R1');assert.equal(masters.doctors[0].active,1);
+    await repo.register({id:'p2',name:'Demo2',mobile:'9000000001'});await repo.cancel({id:'b1'});
+    assert.deepEqual(await repo.tokens(),[{doctor_id:'d1',visit_date:'2026-12-20',token:2}]);
+    assert.deepEqual(await repo.appointmentStatuses(),[{id:'b1',status:'COMPLETED'}]);
+    }finally{await repo.close();}
+});
+test('SQL adapter returns approved write results, retry preserves token and hosted ACK follows token update',async()=>{
+    const {driver,calls}=fakeDriver();const repo=new SqlServerRepository(sqlConfig,driver);
+    const p={id:'b1',patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:50000,payment_id:'pay_test'};
+    try{await repo.test();
+    const first=await repo.appointment(p),second=await repo.appointment({...p,id:'b2'});assert.equal(first.token,1);assert.equal(second.token,2);assert.deepEqual(await repo.appointment(p),first);
+    assert.equal(calls.find(c=>c[0]===procedures.appointment)[1].web_booking_id,'b1');
+    let fail=true,ops=[];const api={request:async(op,v)=>{ops.push(op);if(op==='pull')return [{event_id:'e1',kind:'appointment',payload:p}];if(op==='update-token'){assert.deepEqual(v,first);if(fail)throw Error('offline')}}};
+    const sync=new Synchronizer(repo,api,()=>{});await sync.appointments();assert.deepEqual(ops,['pull','update-token']);fail=false;ops=[];await sync.appointments();assert.deepEqual(ops,['pull','update-token','ack']);
+    }finally{await repo.close();}
+});
+test('SQL adapter rejects denied permissions',async()=>{
+    const {driver}=fakeDriver(0);const repo=new SqlServerRepository(sqlConfig,driver);
+    try{await assert.rejects(repo.test(),/SQL_PROCEDURE_PERMISSION_MISSING/);}finally{await repo.close();}
+});
+test('MySQL public key retrieval option is explicit and limited to development loopback',()=>{
+    const c={provider:'mysql',development:true,apiUrl:'https://test.example.com/sync',apiKey:'x'.repeat(32),database:{host:'127.0.0.1',database:'mock',user:'router',allowPublicKeyRetrieval:true}};
+    assert.equal(validate(c),c);assert.throws(()=>validate({...c,development:false}),/MYSQL_PUBLIC_KEY_RETRIEVAL_LOCAL_ONLY/);
+    assert.throws(()=>validate({...c,database:{...c.database,host:'remote.example.com'}}),/MYSQL_PUBLIC_KEY_RETRIEVAL_LOCAL_ONLY/);
+});
