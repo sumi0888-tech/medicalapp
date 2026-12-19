@@ -38,7 +38,35 @@ function sessionStart():void{session_set_cookie_params(['httponly'=>true,'secure
 function csrf():void{if(!hash_equals($_SESSION['csrf']??'',$_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['_csrf']??''))fail('Invalid CSRF token',403);}
 function patient():string{if(empty($_SESSION['patient']))fail('Sign in required',401);$p=one('SELECT mobile FROM patients WHERE id=?',[$_SESSION['patient']]);if(!$p||$p['mobile']!==($_SESSION['mobile']??null)){session_unset();fail('Sign in again',401);}return $_SESSION['patient'];}
 function admin():string{if(empty($_SESSION['admin']))fail('Admin sign in required',401);return $_SESSION['admin'];}
-function device():void{$key=envv('SYNC_API_KEY');if(strlen($key)<32||!hash_equals('Bearer '.$key,$_SERVER['HTTP_AUTHORIZATION']??''))fail('Unauthorized device',401);}
+function device(): void {
+    $key = envv('SYNC_API_KEY');
+    // Apache/LiteSpeed may expose the forwarded header under a redirected name.
+    $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if ($header === '') $header = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if ($header === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $name => $value) {
+            if (strcasecmp($name, 'Authorization') === 0) {
+                $header = $value;
+                break;
+            }
+        }
+    }
+    $reason = '';
+    if (strlen($key) < 32) {
+        $reason = 'SYNC_API_KEY missing or shorter than 32 characters';
+    } elseif ($header === '') {
+        $reason = 'Authorization header missing';
+    } elseif (!preg_match('/^Bearer (.+)$/iD', $header, $matches)) {
+        $reason = 'Invalid Bearer header format';
+    } elseif (!hash_equals($key, $matches[1])) {
+        $reason = 'API key mismatch';
+    }
+    if ($reason !== '') {
+        // Never record credentials or request header values.
+        error_log('Clinic router authentication failed: '.$reason);
+        fail('Unauthorized device', 401);
+    }
+}
 function rate(string $scope):void{$key=hash('sha256',$scope.($_SERVER['REMOTE_ADDR']??''));q('INSERT INTO auth_limits(bucket,attempts) VALUES (?,1) ON DUPLICATE KEY UPDATE attempts=IF(window_start < UTC_TIMESTAMP()-INTERVAL 15 MINUTE,1,attempts+1),window_start=IF(window_start < UTC_TIMESTAMP()-INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_start)',[$key]);if(one('SELECT attempts FROM auth_limits WHERE bucket=?',[$key])['attempts']>15)fail('Try again later',429);}
 function enqueue(string $kind,array $payload):void{q('INSERT INTO outbox(event_id,kind,payload) VALUES (?,?,?)',[id(),$kind,json_encode($payload,JSON_THROW_ON_ERROR)]);}
 function cleanPatient(array $p):array{return array_merge(json_decode($p['details'],true)?:[],['id'=>$p['id'],'name'=>$p['name'],'mobile'=>$p['mobile'],'registration'=>$p['registration']]);}
