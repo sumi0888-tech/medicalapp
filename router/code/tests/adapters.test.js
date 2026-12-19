@@ -61,3 +61,37 @@ test('MySQL public key retrieval option is explicit and limited to development l
     assert.equal(validate(c),c);assert.throws(()=>validate({...c,development:false}),/MYSQL_PUBLIC_KEY_RETRIEVAL_LOCAL_ONLY/);
     assert.throws(()=>validate({...c,database:{...c.database,host:'remote.example.com'}}),/MYSQL_PUBLIC_KEY_RETRIEVAL_LOCAL_ONLY/);
 });
+
+test('SQL file mode loads local approved batches, binds parameters and skips unconfigured read-only features',async()=>{
+    const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'router-query-test-'));
+    const dir=path.join(root,'sql-queries');fs.mkdirSync(dir);
+    const sqls={patients:'SELECT patient',doctors:'SELECT doctor',register:'SELECT @web_patient_id',appointment:'SELECT @web_booking_id'};
+    for(const [name,sql] of Object.entries(sqls))fs.writeFileSync(path.join(dir,name+'.sql'),sql);
+    const calls=[];
+    class Pool{
+        async connect(){}
+        async close(){}
+        request(){
+            const params={};
+            return {input(k,v){params[k]=v;return this;},async query(sql){
+                calls.push({sql,params:{...params}});
+                if(sql===sqls.appointment) return {recordset:[{id:params.web_booking_id,clinic_id:'c1',token:4}]};
+                return {recordset:[{connected:1}]};
+            }};
+        }
+    }
+    const repo=new SqlServerRepository({...sqlConfig,queryMode:'files'},{ConnectionPool:Pool},root);
+    try{
+        await repo.test();
+        const id="b1' OR 1=1 --";
+        assert.deepEqual(await repo.appointment({id,patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:40000}),{id,clinic_id:'c1',token:4});
+        assert.equal(calls[1].sql,sqls.appointment);
+        assert.equal(calls[1].params.web_booking_id,id);
+        assert.deepEqual(await repo.tokens(),[]);
+        assert.deepEqual(await repo.appointmentStatuses(),[]);
+        await assert.rejects(repo.cancel({id}),/SQL_QUERY_NOT_CONFIGURED/);
+        fs.unlinkSync(path.join(dir,'register.sql'));
+        await assert.rejects(repo.test(),/SQL_QUERY_FILE_MISSING/);
+    }finally{await repo.close();fs.rmSync(root,{recursive:true,force:true});}
+});

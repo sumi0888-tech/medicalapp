@@ -20,3 +20,34 @@ The worker retries the hosted durable outbox after restart. MySQL uses a unique 
 
 ## Maintenance
 Maintain both adapters in this repository and the same pull request. Provider-specific queries stay in their adapter or approved stored procedures; common protocol changes must be tested for both providers. Never commit a private config.json, passwords, API keys or actual clinic data.
+
+### SQL Server: editable local SQL files (alternative to stored procedures)
+
+Keep approved clinic-specific queries off Git. In the private Windows config,
+set `database.queryMode` to `"files"`. Create the following UTF-8 files in
+`C:\ProgramData\AnujClinicRouter\sql-queries\` (or `ROUTER_DATA_DIR/sql-queries`).
+Use the same input parameters and result columns as the stored-procedure contract
+in `db/router-schema/sql/README.md`. Each file is one complete SQL batch,
+without SSMS `GO` separators; use bound `@parameters`, never string interpolation.
+
+| File | Required |
+|---|---|
+| patients.sql | Yes |
+| doctors.sql | Yes |
+| register.sql | Yes |
+| appointment.sql | Yes |
+| tokens.sql | Optional until a reliable running-token source is approved |
+| appointmentStatuses.sql | Optional until status mapping is approved |
+| cancel.sql | Optional; cancellation events remain unacknowledged without it |
+
+The registration/appointment write batches must commit business changes and
+durable web-reference mappings atomically; the appointment batch also owns
+approved captured-payment recording and must return the existing booking on retry.
+Do not mark a booking as free or paid using an unverified payment query.
+Keep `schemaApproved: false` until the mapped batches are approved in an isolated
+test database. The connection check verifies connectivity and required file
+presence, not SQL correctness, write permissions, or production readiness.
+Keep the configuration directory and SQL files restricted to administrators
+and the service identity; files execute with the router's database permissions.
+Restart the worker after editing SQL files. Default stored-procedure mode and the
+MySQL adapter are unchanged.

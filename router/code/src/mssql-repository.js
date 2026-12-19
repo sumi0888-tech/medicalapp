@@ -1,5 +1,8 @@
 'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
 const PROCEDURES = ['patients','doctors','register','appointment','cancel','tokens','appointmentStatuses'];
+const REQUIRED_QUERY_FILES = ['patients','doctors','register','appointment'];
 
 function invalid(code) { const error = new Error(code); error.code = code; return error; }
 function asDate(value) {
@@ -22,17 +25,43 @@ function details(v) {
     return parsed;
 }
 
-// This adapter calls only explicitly approved clinic procedures. The clinic DBA owns their SQL.
+// DBA-approved stored procedures or local SQL batches. No SQL is accepted from API payloads.
 class SqlServerRepository {
-    constructor(config, driver) {
+    constructor(config, driver, dataDir = require('./config').dir) {
         this.config=config;
         this.driver=driver;
         this.pool=null;
+        this.queryDirectory=path.join(dataDir,'sql-queries');
+        this.queries=null;
+    }
+    loadQueries() {
+        const queries=Object.create(null);
+        for (const name of PROCEDURES) {
+            let sql;
+            try {
+                sql=fs.readFileSync(path.join(this.queryDirectory,name+'.sql'),'utf8').replace(/^\uFEFF/,'');
+            } catch(e) {
+                if(e.code==='ENOENT' && !REQUIRED_QUERY_FILES.includes(name)) continue;
+                throw invalid('SQL_QUERY_FILE_MISSING');
+            }
+            if (!sql.trim() || /^\s*GO(?:\s+\d+)?\s*(?:--.*)?$/im.test(sql)) throw invalid('INVALID_SQL_QUERY_FILE');
+            queries[name]=sql;
+        }
+        return queries;
     }
     async test() {
         const c=this.config;
-        if (c.schemaApproved!==true || !PROCEDURES.every(k=>typeof c.procedures?.[k]==='string' && /^[A-Za-z_][\w]*\.[A-Za-z_][\w]*$/.test(c.procedures[k]))) {
-            throw invalid('SQL_MAPPING_NOT_APPROVED');
+        if (c.schemaApproved!==true) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        const mode=c.queryMode??'procedures';
+        if (mode==='files') {
+            this.queries=this.loadQueries();
+        } else if (mode==='procedures') {
+            this.queries=null;
+            if (!PROCEDURES.every(k=>typeof c.procedures?.[k]==='string' && /^[A-Za-z_][\w]*\.[A-Za-z_][\w]*$/.test(c.procedures[k]))) {
+                throw invalid('SQL_MAPPING_NOT_APPROVED');
+            }
+        } else {
+            throw invalid('INVALID_SQL_QUERY_MODE');
         }
         if(!this.pool) {
             const sql=this.driver || require('mssql');
@@ -43,16 +72,26 @@ class SqlServerRepository {
             });
             await this.pool.connect();
         }
+        if (this.queries) {
+            const result=await this.pool.request().query('SELECT 1 AS connected');
+            if(Number(result.recordset?.[0]?.connected)!==1) throw invalid('SQL_CONNECTION_TEST_FAILED');
+            return;
+        }
         for (const name of PROCEDURES) {
             const result=await this.pool.request().input('procedure',c.procedures[name]).query("SELECT HAS_PERMS_BY_NAME(@procedure, 'OBJECT', 'EXECUTE') AS allowed");
             if(Number(result.recordset?.[0]?.allowed)!==1) throw invalid('SQL_PROCEDURE_PERMISSION_MISSING');
         }
     }
     async execute(name, params={}) {
-        if(!this.pool || !this.config.procedures?.[name]) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        if(!this.pool || !PROCEDURES.includes(name)) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        const statement=this.queries ? this.queries[name] : this.config.procedures?.[name];
+        if(!statement) {
+            if(this.queries && (name==='tokens' || name==='appointmentStatuses')) return [];
+            throw invalid('SQL_QUERY_NOT_CONFIGURED');
+        }
         const request=this.pool.request();
         for(const [key,value] of Object.entries(params)) request.input(key,value);
-        const result=await request.execute(this.config.procedures[name]);
+        const result=this.queries ? await request.query(statement) : await request.execute(statement);
         if(!Array.isArray(result.recordset)) throw invalid('SQL_RESULTSET_MISSING');
         return result.recordset;
     }
