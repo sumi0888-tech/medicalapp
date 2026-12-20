@@ -12,3 +12,23 @@ CREATE TABLE auth_limits(bucket CHAR(64) PRIMARY KEY,attempts INT NOT NULL,windo
 CREATE TABLE audit_log(id BIGINT AUTO_INCREMENT PRIMARY KEY,actor VARCHAR(100),action VARCHAR(100),object_id VARCHAR(100),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS portal_settings(setting_key VARCHAR(80) PRIMARY KEY,value JSON NOT NULL,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP);
 
+
+-- Numeric internal keys and explicit clinic identity (005).
+ALTER TABLE patients ADD COLUMN internal_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE;
+ALTER TABLE doctors ADD COLUMN internal_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE;
+ALTER TABLE appointments
+ ADD COLUMN internal_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE,
+ ADD COLUMN patient_internal_id BIGINT UNSIGNED NULL,
+ ADD COLUMN doctor_internal_id BIGINT UNSIGNED NULL,
+ ADD COLUMN clinic_patient_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+ ADD COLUMN clinic_doctor_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+ ADD COLUMN clinic_appointment_id VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+ ADD COLUMN clinic_provider VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ ADD UNIQUE KEY ux_clinic_appointment (clinic_provider,clinic_appointment_id),
+ ADD CONSTRAINT fk_appointment_patient_internal FOREIGN KEY (patient_internal_id) REFERENCES patients(internal_id),
+ ADD CONSTRAINT fk_appointment_doctor_internal FOREIGN KEY (doctor_internal_id) REFERENCES doctors(internal_id);
+-- Historical provider is unknown. Do not guess its clinic patient or doctor identifiers.
+ALTER TABLE payment_orders ADD COLUMN appointment_internal_id BIGINT UNSIGNED NULL,
+ ADD CONSTRAINT fk_payment_appointment_internal FOREIGN KEY (appointment_internal_id) REFERENCES appointments(internal_id);
+ALTER TABLE running_tokens ADD COLUMN doctor_internal_id BIGINT UNSIGNED NULL,
+ ADD CONSTRAINT fk_token_doctor_internal FOREIGN KEY (doctor_internal_id) REFERENCES doctors(internal_id);

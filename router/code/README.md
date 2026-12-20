@@ -99,3 +99,15 @@ The one-step build compiles the helper using the x64 .NET Framework compiler
 and bundles it with both the desktop and worker. The same mapping approval and
 parameterized SQL query contracts apply as for the modern adapter. Legacy
 server support is not a security guarantee; plan a supported server migration.
+
+### 0.1.7 appointment identity contract
+Both adapters emit clinic_appointment_id (same value as legacy clinic_id),
+clinic_provider (mysql or mssql), clinic_patient_id and clinic_doctor_id on
+token confirmation. MySQL stores actual local appointment PK; SQL Server
+file mappings use the stable local RouterBookingMap key (not a daily token).
+Older approved procedures can return their existing stable clinic ID.
+The public web booking reference remains unchanged for retries. New cancellation
+and booking events with a different known provider are retained rather than
+written into the wrong clinic database. Apply hosted schema change 005 and
+deploy PHP before updating the Windows router. Existing approved private SQL pack
+v0.1.6 is compatible; no new local SQL schema or query changes are needed.

@@ -48,7 +48,7 @@ test('SQL adapter returns approved write results, retry preserves token and host
     try{await repo.test();
     const first=await repo.appointment(p),second=await repo.appointment({...p,id:'b2'});assert.equal(first.token,1);assert.equal(second.token,2);assert.deepEqual(await repo.appointment(p),first);
     assert.equal(calls.find(c=>c[0]===procedures.appointment)[1].web_booking_id,'b1');assert.equal('clinic_doctor_id' in calls.find(c=>c[0]===procedures.appointment)[1],false);
-    let fail=true,ops=[];const api={request:async(op,v)=>{ops.push(op);if(op==='pull')return [{event_id:'e1',kind:'appointment',payload:p}];if(op==='update-token'){assert.deepEqual(v,first);if(fail)throw Error('offline')}}};
+    let fail=true,ops=[];const api={request:async(op,v)=>{ops.push(op);if(op==='pull')return [{event_id:'e1',kind:'appointment',payload:p}];if(op==='update-token'){assert.deepEqual(v,{...first,clinic_appointment_id:first.clinic_id,clinic_provider:"mssql",clinic_patient_id:"101",clinic_doctor_id:"42"});if(fail)throw Error('offline')}}};
     const sync=new Synchronizer(repo,api,()=>{});await sync.appointments();assert.deepEqual(ops,['pull','update-token']);fail=false;ops=[];await sync.appointments();assert.deepEqual(ops,['pull','update-token','ack']);
     }finally{await repo.close();}
 });

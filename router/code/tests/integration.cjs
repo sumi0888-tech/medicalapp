@@ -18,17 +18,46 @@ function browser(area='patient'){let cookie='',csrf='';return async function web
  const queued=(await api.request('pull')).find(e=>e.kind==='appointment'&&e.payload.id===a.id);
  assert.equal(queued.payload.clinic_patient_id,'p1');assert.equal(queued.payload.clinic_doctor_id,'deepak');
  await sync.appointments();
- const confirmed=(await web('state')).appointments.find(x=>x.id===a.id);assert.equal(confirmed.status,'Confirmed');assert.ok(confirmed.token);await sync.appointments();assert.equal((await web('state')).appointments.find(x=>x.id===a.id).token,confirmed.token);
+ const confirmed=(await web('state')).appointments.find(x=>x.id===a.id);assert.equal(confirmed.status,'Confirmed');assert.ok(confirmed.token);
+ const [[identity]]=await repo.pool.execute('SELECT a.internal_id,a.patient_internal_id,a.doctor_internal_id,a.clinic_patient_id,a.clinic_doctor_id,a.clinic_appointment_id,a.clinic_provider,a.clinic_id,p.internal_id AS linked_patient,d.internal_id AS linked_doctor FROM medical_web.appointments a JOIN medical_web.patients p ON p.id=a.patient_id JOIN medical_web.doctors d ON d.id=a.doctor_id WHERE a.id=?',[a.id]);
+ assert.ok(Number(identity.internal_id)>0);assert.equal(identity.patient_internal_id,identity.linked_patient);assert.equal(identity.doctor_internal_id,identity.linked_doctor);assert.equal(identity.clinic_patient_id,'p1');assert.equal(identity.clinic_doctor_id,'deepak');assert.equal(identity.clinic_appointment_id,identity.clinic_id);assert.equal(identity.clinic_provider,'mysql');
+ await assert.rejects(api.request('update-token',{id:a.id,clinic_appointment_id:'wrong',clinic_provider:'mysql',token:confirmed.token}),/Sync API update-token failed/);
+ await sync.appointments();assert.equal((await web('state')).appointments.find(x=>x.id===a.id).token,confirmed.token);
  const second=browser();await second('state');await second('login',{registration:'ANH45219',mobile:'9000000000'});assert.equal((await second('state')).appointments.some(x=>x.id===a.id),false);
  const b=await second('book',{doctor:'deepak',date},201);await second('test-payment',{id:b.id});await sync.appointments();
  const secondConfirmed=(await second('state')).appointments.find(x=>x.id===b.id);assert.equal(secondConfirmed.status,'Confirmed');assert.equal(secondConfirmed.token,confirmed.token+1,'same doctor/date must allocate a distinct sequential token');
  await sync.appointments();assert.equal((await second('state')).appointments.find(x=>x.id===b.id).token,secondConfirmed.token,'retry must retain the allocated token');
+ const [[secondIdentity]]=await repo.pool.execute('SELECT clinic_appointment_id FROM medical_web.appointments WHERE id=?',[b.id]);
+ await api.request('push',{appointments:[{clinic_appointment_id:secondIdentity.clinic_appointment_id,clinic_provider:'mysql',status:'COMPLETED'}]});
+ assert.equal((await second('state')).appointments.find(x=>x.id===b.id).status,'Completed');
  const registration=browser();await registration('state');await registration('otp-request',{mobile:'9000000011'});const p={mobile:'9000000011',name:'New Demo Patient'};await registration('signup',{patient:p,otp:'111111'},400);const person=await registration('signup',{patient:p,otp:'123456'});assert.equal((await registration('state')).patients[0].registration,null);await sync.appointments();assert.equal((await registration('state')).patients[0].registration,'MOCK-'+person.id);
  await web('cancel',{id:a.id});await sync.appointments();const [[local]]=await repo.pool.execute('SELECT status FROM appointments WHERE booking_id=?',[a.id]);assert.equal(local.status,'CANCELLATION_REQUESTED');await repo.pool.execute("UPDATE appointments SET status='CANCELLED' WHERE booking_id=?",[a.id]);await sync.tokens();assert.equal((await web('state')).appointments.find(x=>x.id===a.id).status,'Cancelled');
  const localOnly=await repo.appointment({id:'separate-id-demo',patient_id:'other-web-p',doctor_id:'other-web-d',clinic_patient_id:'p1',clinic_doctor_id:'deepak',date,amount_paise:0,payment_id:null});
  assert.ok(localOnly.token);
  const [[mapped]]=await repo.pool.execute('SELECT patient_id,doctor_id FROM appointments WHERE booking_id=?',['separate-id-demo']);assert.deepEqual(mapped,{patient_id:'p1',doctor_id:'deepak'});
- console.log('Mock booking/payment/token, duplicate protection, patient isolation, OTP/registration, cancellation passed');
+ // Real hosted PHP/MySQL API, with a mocked SQL Server mapping result.
+ const SqlRepo=require('../src/mssql-repository');
+ const legacy=new SqlRepo({});
+ legacy.queries={patients:'SELECT synthetic patient',doctors:'SELECT synthetic doctor',appointment:'SELECT synthetic booking'};
+ legacy.execute=async(name,params)=>{
+   if(name==='patients')return [{id:'sql-web-patient',registration:'901001',clinic_patient_id:'901001',mobile:'9000000123',name:'Synthetic SQL Patient',details:'{}'}];
+   if(name==='doctors')return [{id:'sql-web-doctor',clinic_doctor_id:'901',name:'Synthetic SQL Doctor',fee_paise:45000,active:1,details:'{}'}];
+   if(name==='appointment'){
+     assert.equal(params.clinic_patient_id,'901001');assert.equal(params.clinic_doctor_id,'901');
+     return [{id:params.web_booking_id,clinic_id:params.web_booking_id,token:1}];
+   }
+   throw Error('Unexpected SQL call '+name);
+ };
+ const legacySync=new Synchronizer(legacy,api,()=>{});
+ await legacySync.masters();
+ const sqlWeb=browser();await sqlWeb('state');await sqlWeb('login',{registration:'901001',mobile:'9000000123'});
+ const sqlBooking=await sqlWeb('book',{doctor:'sql-web-doctor',date},201);await sqlWeb('test-payment',{id:sqlBooking.id});
+ assert.equal((await legacySync.appointments()).failed,0);
+ const [[sqlIdentity]]=await repo.pool.execute('SELECT clinic_appointment_id,clinic_provider,clinic_patient_id,clinic_doctor_id,token FROM medical_web.appointments WHERE id=?',[sqlBooking.id]);
+ assert.deepEqual(sqlIdentity,{clinic_appointment_id:sqlBooking.id,clinic_provider:'mssql',clinic_patient_id:'901001',clinic_doctor_id:'901',token:1});
+ await api.request('push',{appointments:[{clinic_appointment_id:sqlBooking.id,clinic_provider:'mssql',status:'COMPLETED'}]});
+ assert.equal((await sqlWeb('state')).appointments.find(x=>x.id===sqlBooking.id).status,'Completed');
+ console.log('PHP/MySQL round trip with MySQL adapter and mocked SQL Server mappings passed');
  }finally{await repo.close()}})().catch(e=>{console.error(e);process.exitCode=1});
 
 

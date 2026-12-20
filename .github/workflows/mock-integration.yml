@@ -31,6 +31,16 @@ jobs:
           mysql -h127.0.0.1 -uroot -ptest-only-password medical_web < db/web-mysql-schema/001-initial.sql
           mysql -h127.0.0.1 -uroot -ptest-only-password clinic_mock_db < db/router-schema/test-mysql/001-initial.sql
           mysql -h127.0.0.1 -uroot -ptest-only-password clinic_mock_db < db/router-schema/test-mysql/002-seed.sql
+      - name: Verify upgrade of existing paid booking
+        run: |
+          mysql -h127.0.0.1 -uroot -ptest-only-password -e 'CREATE DATABASE medical_upgrade_test;'
+          sed '/^-- Numeric internal keys/,$d' db/web-mysql-schema/001-initial.sql | mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/tests/005-test-fixture.sql
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/005-numeric-join-keys.sql
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments a JOIN patients p ON p.internal_id=a.patient_internal_id JOIN doctors d ON d.internal_id=a.doctor_internal_id JOIN payment_orders o ON o.appointment_internal_id=a.internal_id JOIN running_tokens t ON t.doctor_internal_id=d.internal_id WHERE a.id='BOOK0001' AND a.payment_status='PAID' AND a.payment_id='test-payment' AND a.clinic_appointment_id='7' AND a.clinic_provider IS NULL AND a.clinic_patient_id IS NULL AND o.id='test-order'")" = 1
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/maintenance/reconcile-example-doctors.sql
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments a JOIN doctors d ON d.internal_id=a.doctor_internal_id WHERE a.id='BOOK0002' AND a.payment_status='PAID' AND d.id='deepak' AND d.clinic_doctor_id='1' AND d.fee_paise=50000")" = 1
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM doctors WHERE id IN ('1','2')")" = 0
       - run: npm install --omit=dev
         working-directory: router/code
       - run: npm test

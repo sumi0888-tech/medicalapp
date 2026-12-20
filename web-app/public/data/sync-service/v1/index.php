@@ -4,8 +4,8 @@ device();$op=$_GET['op']??'';
 if($op==='pull'){
     respond(array_map(function($r){
         $r['payload']=json_decode($r['payload'],true,512,JSON_THROW_ON_ERROR);
-        if($r['kind']==='appointment'){
-            $a=one('SELECT patient_id,doctor_id FROM appointments WHERE id=?',[$r['payload']['id']]);
+        if(in_array($r['kind'],['appointment','cancel'],true)){
+            $a=one('SELECT patient_id,doctor_id,clinic_appointment_id,clinic_provider FROM appointments WHERE id=?',[$r['payload']['id']]);
             if(!$a)throw new RuntimeException('Appointment missing');
             $r['payload']=array_merge($r['payload'],$a,appointmentClinicIdentifiers($a['patient_id'],$a['doctor_id']));
         }
@@ -38,7 +38,31 @@ if($op==='heartbeat'){
     respond(true);
 }
 if($op==='ack'){q('UPDATE outbox SET acked_at=UTC_TIMESTAMP() WHERE event_id=?',[$v['event_id']??'']);respond(true);}
-if($op==='update-token'){tx(function()use($v){$a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$v['id']??'']);if(!$a||!in_array($a['status'],['AWAITING_SYNC','CONFIRMED','CANCELLATION_REQUESTED']))throw new RuntimeException('Invalid appointment');$token=filter_var($v['token']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$clinic=(string)($v['clinic_id']??'');if(!$token||!$clinic)throw new RuntimeException('Invalid token');if($a['clinic_id']&&($a['clinic_id']!==$clinic||(int)$a['token']!==$token))throw new RuntimeException('Conflicting token');q("UPDATE appointments SET clinic_id=?,token=?,status=IF(status='CANCELLATION_REQUESTED',status,'CONFIRMED') WHERE id=?",[$clinic,$token,$a['id']]);});respond(true);}
+if($op==='update-token'){
+    tx(function()use($v){
+        $a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$v['id']??'']);
+        if(!$a||!in_array($a['status'],['AWAITING_SYNC','CONFIRMED','CANCELLATION_REQUESTED']))throw new RuntimeException('Invalid appointment');
+        $token=filter_var($v['token']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $clinic=syncClinicIdentifier($v['clinic_appointment_id']??$v['clinic_id']??null);
+        $legacy=syncClinicIdentifier($v['clinic_id']??$clinic);
+        $provider=syncClinicProvider($v['clinic_provider']??null);
+        if(!$token||$clinic===null||$clinic!==$legacy)throw new RuntimeException('Invalid token identity');
+        if($a['clinic_id']!==null&&($a['clinic_id']!==$clinic||(int)$a['token']!==$token))throw new RuntimeException('Conflicting token');
+        if($a['clinic_appointment_id']!==null&&$a['clinic_appointment_id']!==$clinic)throw new RuntimeException('Conflicting clinic appointment');
+        if($provider!==null&&$a['clinic_provider']!==null&&$a['clinic_provider']!==$provider)throw new RuntimeException('Conflicting clinic provider');
+        $ids=appointmentClinicIdentifiers($a['patient_id'],$a['doctor_id']);
+        $patient=syncClinicIdentifier($v['clinic_patient_id']??$ids['clinic_patient_id']);
+        $doctor=syncClinicIdentifier($v['clinic_doctor_id']??$ids['clinic_doctor_id']);
+        if($patient!==null&&$ids['clinic_patient_id']!==null&&$patient!==$ids['clinic_patient_id'])throw new RuntimeException('Conflicting clinic patient');
+        if($doctor!==null&&$ids['clinic_doctor_id']!==null&&$doctor!==$ids['clinic_doctor_id'])throw new RuntimeException('Conflicting clinic doctor');
+        if($a['clinic_patient_id']!==null&&$patient!==null&&$a['clinic_patient_id']!==$patient)throw new RuntimeException('Conflicting appointment patient');
+        if($a['clinic_doctor_id']!==null&&$doctor!==null&&$a['clinic_doctor_id']!==$doctor)throw new RuntimeException('Conflicting appointment doctor');
+        // A legacy confirmed booking without provider provenance is not relabeled from a different master database.
+        $verified=$provider!==null||$a['clinic_id']===null;
+        q("UPDATE appointments SET clinic_id=?,clinic_appointment_id=?,clinic_provider=COALESCE(clinic_provider,?),patient_internal_id=?,doctor_internal_id=?,clinic_patient_id=COALESCE(clinic_patient_id,?),clinic_doctor_id=COALESCE(clinic_doctor_id,?),token=?,status=IF(status='CANCELLATION_REQUESTED',status,'CONFIRMED') WHERE id=?",[$clinic,$clinic,$provider,$ids['patient_internal_id'],$ids['doctor_internal_id'],$verified?$patient:null,$verified?$doctor:null,$token,$a['id']]);
+    });
+    respond(true);
+}
 // Clinic identifiers are accepted only from the authenticated router.
 function syncClinicIdentifier($value): ?string {
     if($value===null)return null;
@@ -46,6 +70,33 @@ function syncClinicIdentifier($value): ?string {
     $value=(string)$value;
     if(!preg_match('/^[^\x00-\x20\x7f]{1,64}$/uD',$value))throw new RuntimeException('Invalid clinic identifier');
     return $value;
+}
+function syncClinicProvider($value): ?string {
+    if($value===null)return null;
+    if(!is_string($value)||!in_array($value,['mysql','mssql'],true))throw new RuntimeException('Invalid clinic provider');
+    return $value;
+}
+function syncAppointmentStatus(array $a): void {
+    if(!in_array($a['status']??'',['COMPLETED','CANCELLED'],true))return;
+    $provider=syncClinicProvider($a['clinic_provider']??null);
+    $clinic=syncClinicIdentifier($a['clinic_appointment_id']??null);
+    $id=$a['id']??null;
+    if($id!==null){
+        $row=one('SELECT id,clinic_id,clinic_appointment_id,clinic_provider FROM appointments WHERE id=? FOR UPDATE',[$id]);
+        if(!$row)return; // clinic-local appointments may not have a web booking
+        if($clinic!==null&&$row['clinic_appointment_id']!==$clinic)throw new RuntimeException('Conflicting status appointment');
+        if($provider!==null&&$row['clinic_provider']!==null&&$row['clinic_provider']!==$provider)throw new RuntimeException('Conflicting status provider');
+        if($provider!==null&&$row['clinic_provider']===null){
+            if($clinic===null||$row['clinic_id']!==$clinic)return;
+            q('UPDATE appointments SET clinic_provider=? WHERE id=? AND clinic_provider IS NULL',[$provider,$row['id']]);
+        }
+    }else{
+        if($provider===null||$clinic===null)throw new RuntimeException('Missing status identity');
+        $row=one('SELECT id,clinic_id FROM appointments WHERE clinic_provider=? AND clinic_appointment_id=? FOR UPDATE',[$provider,$clinic]);
+        if(!$row)return;
+    }
+    if($row['clinic_id']===null)return;
+    q("UPDATE appointments SET status=?,payment_status=IF(?='CANCELLED' AND payment_status='PAID','REFUND_PENDING',payment_status) WHERE id=? AND status NOT IN ('CANCELLED','COMPLETED')",[$a['status'],$a['status'],$row['id']]);
 }
 function syncPatientMaster(array $p): void {
     $source=syncClinicIdentifier($p['clinic_patient_id']??null);
@@ -84,12 +135,10 @@ if($op==='push'){
     tx(function()use($v){
         foreach($v['patients']??[] as $p)syncPatientMaster($p);
         foreach($v['doctors']??[] as $d)syncDoctorMaster($d);
-        foreach($v['appointments']??[] as $a){
-            if(in_array($a['status']??'',['COMPLETED','CANCELLED'],true))q("UPDATE appointments SET status=?,payment_status=IF(?='CANCELLED' AND payment_status='PAID','REFUND_PENDING',payment_status) WHERE id=? AND clinic_id IS NOT NULL AND status NOT IN ('CANCELLED','COMPLETED')",[$a['status'],$a['status'],$a['id']]);
-        }
+        foreach($v['appointments']??[] as $a)syncAppointmentStatus($a);
         foreach($v['tokens']??[] as $t){
             $source=syncClinicIdentifier($t['clinic_doctor_id']??null);
-            $doctor=$source===null?one('SELECT id FROM doctors WHERE id=?',[$t['doctor_id']]):one('SELECT id FROM doctors WHERE clinic_doctor_id=?',[$source]);
+            $doctor=$source===null?one('SELECT id,internal_id FROM doctors WHERE id=?',[$t['doctor_id']]):one('SELECT id,internal_id FROM doctors WHERE clinic_doctor_id=?',[$source]);
             if(!$doctor)throw new RuntimeException('Unknown token doctor');
             $visit=$t['visit_date']??'';
             if(!is_string($visit)||!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D',$visit,$parts)||!checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1])||!array_key_exists('token',$t))
@@ -101,7 +150,7 @@ if($op==='push'){
             }
             $token=filter_var($t['token'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
             if($token===false)throw new RuntimeException('Invalid running token');
-            q('INSERT INTO running_tokens(doctor_id,visit_date,token) VALUES (?,?,?) ON DUPLICATE KEY UPDATE token=VALUES(token),updated_at=UTC_TIMESTAMP(6)',[$doctor['id'],$visit,$token]);
+            q('INSERT INTO running_tokens(doctor_id,visit_date,token,doctor_internal_id) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE token=VALUES(token),doctor_internal_id=VALUES(doctor_internal_id),updated_at=UTC_TIMESTAMP(6)',[$doctor['id'],$visit,$token,$doctor['internal_id']]);
         }
     });
     respond(true);

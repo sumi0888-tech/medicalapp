@@ -48,3 +48,15 @@ master sync; appointment events include both website IDs and the clinic IDs, and
 pull refreshes identifiers on outstanding events. Missing IDs stay null until
 mapped; local SQL must resolve them safely or retry. Only one active router may
 use this website's clinic queue.
+
+### Numeric joins and clinic identity (005)
+Apply db/web-mysql-schema/updates/005-numeric-join-keys.sql after 004 before
+deploying this version onto an existing database. Preserve public booking IDs,
+patient references, doctor visibility, fees and payment IDs. Numeric join
+columns are internal_id, patient_internal_id, doctor_internal_id,
+appointment_internal_id. Local clinic identity is independent; appointments
+store clinic_patient_id, clinic_doctor_id, clinic_appointment_id and
+clinic_provider. The old clinic_id is an alias retained for compatibility.
+For historical records, provider and clinic patient/doctor identity may need
+verification against the original local database. Do not guess or mass-change
+those fields. Only one live clinic database/router should feed this hosted queue.

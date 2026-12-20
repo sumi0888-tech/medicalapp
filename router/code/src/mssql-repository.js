@@ -47,6 +47,7 @@ function details(v) {
 // DBA-approved stored procedures or local SQL batches. No SQL is accepted from API payloads.
 class SqlServerRepository {
     constructor(config, driver, dataDir = require('./config').dir) {
+        this.clinicProvider='mssql';
         this.config=config;
         this.driver=driver;
         this.pool=null;
@@ -207,7 +208,7 @@ class SqlServerRepository {
     async appointmentStatuses() {
         return (await this.execute('appointmentStatuses')).map(a=>{
             if(!['COMPLETED','CANCELLED'].includes(a.status)) throw invalid('INVALID_SQL_APPOINTMENT_STATUS');
-            return {id:identifier(a.id),status:a.status};
+            return {id:identifier(a.id),status:a.status,...(a.clinic_appointment_id==null?{}:{clinic_appointment_id:clinicIdentifier(a.clinic_appointment_id),clinic_provider:this.clinicProvider})};
         });
     }
     async close() { this.mappingReady=false; if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }

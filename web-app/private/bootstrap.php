@@ -69,7 +69,7 @@ function device(): void {
 }
 function rate(string $scope):void{$key=hash('sha256',$scope.($_SERVER['REMOTE_ADDR']??''));q('INSERT INTO auth_limits(bucket,attempts) VALUES (?,1) ON DUPLICATE KEY UPDATE attempts=IF(window_start < UTC_TIMESTAMP()-INTERVAL 15 MINUTE,1,attempts+1),window_start=IF(window_start < UTC_TIMESTAMP()-INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_start)',[$key]);if(one('SELECT attempts FROM auth_limits WHERE bucket=?',[$key])['attempts']>15)fail('Try again later',429);}
 function appointmentClinicIdentifiers(string $patientId,string $doctorId): array {
-    $row=one('SELECT p.clinic_patient_id,d.clinic_doctor_id FROM patients p CROSS JOIN doctors d WHERE p.id=? AND d.id=?',[$patientId,$doctorId]);
+    $row=one('SELECT CAST(p.internal_id AS CHAR) AS patient_internal_id,CAST(d.internal_id AS CHAR) AS doctor_internal_id,p.clinic_patient_id,d.clinic_doctor_id FROM patients p CROSS JOIN doctors d WHERE p.id=? AND d.id=?',[$patientId,$doctorId]);
     if(!$row)throw new RuntimeException('Appointment master missing');
     return $row;
 }

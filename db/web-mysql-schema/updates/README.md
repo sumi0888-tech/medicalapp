@@ -7,3 +7,19 @@ change. Fresh schemas already include both columns. If a migration or deployment
 fails, restore the backup or roll back application code first; do not drop the
 columns after real identifiers have been linked without exporting the mapping.
 See web-app/README.md for explicit doctor linking.
+
+005: Adds auto-increment numeric internal IDs on patients, doctors and appointments,
+plus indexed numeric foreign keys for joins to appointments, payment orders and
+running tokens. Existing website IDs remain the public references and old FKs.
+Adds nullable clinic patient/doctor/appointment identifiers and provider on
+appointments. Existing clinic_id is copied into clinic_appointment_id without
+inventing provider provenance. Clinic identifiers remain VARCHAR (opaque source
+IDs; the MySQL adapter can have alphanumeric keys). Never run the test fixture
+on production. Back up, pause website writes and stop the router, apply 005 once,
+then deploy PHP and restart. Fresh schema includes 005. Data is non-destructively
+backfilled; SQL DDL auto-commits, so restore backup on migration error.
+For confirmed historical bookings, do not assume clinic identifiers from a new
+database provider. A future matching provider/clinic appointment acknowledgement
+can establish identity; SQL Server uses the stable RouterBookingMap key rather
+than the daily token as the appointment ID. Existing cancellation mapping is
+still optional on SQL Server.

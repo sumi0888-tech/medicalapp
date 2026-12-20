@@ -36,3 +36,19 @@ test('paged masters yield after each page and retry failed pages without advanci
  assert.deepEqual(await sync.masters(),{more:false});assert.equal(sync.masterCursor,0);
  assert.deepEqual(calls.filter(c=>c[0]==='page'),[['page',0,250],['page',0,250],['page',250,250]]);
 });
+
+test('clinic identity envelope preserves opaque IDs and outbox data for both providers',async()=>{
+ for(const provider of ['mysql','mssql']){
+   const reference=provider==='mysql'?'123':'WEB-BOOKING-REFERENCE';
+   const repo={clinicProvider:provider,appointment:async()=>({id:'web-booking',clinic_id:reference,token:1,clinic_patient_id:'100',clinic_doctor_id:'2'})};
+   const posted=[];
+   const api={request:async(op,p)=>{if(op==='pull')return [{event_id:'e',kind:'appointment',payload:{id:'web-booking',clinic_patient_id:'100',clinic_doctor_id:'2'}}];if(op==='update-token')posted.push(p);}};
+   await new Synchronizer(repo,api,()=>{}).appointments();
+   assert.deepEqual(posted,[{id:'web-booking',clinic_id:reference,clinic_appointment_id:reference,clinic_provider:provider,token:1,clinic_patient_id:'100',clinic_doctor_id:'2'}]);
+ }
+});
+test('wrong provider cancellation and booking never reach local adapter',async()=>{
+ const repo={clinicProvider:'mssql',appointment:async()=>assert.fail('wrong clinic'),cancel:async()=>assert.fail('wrong clinic')};
+ const api={request:async(op)=>{if(op==='pull')return ['appointment','cancel'].map(kind=>({event_id:kind,kind,payload:{id:'b',clinic_provider:'mysql'}}));assert.fail('must not ack');}};
+ assert.equal((await new Synchronizer(repo,api,()=>{}).appointments()).failed,2);
+});

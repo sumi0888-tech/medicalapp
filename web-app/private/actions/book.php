@@ -17,7 +17,8 @@ $aid=bookingId();
 
  try{tx(function()use($aid,$pid,$doctor,$date,$amount,$origin){$pay=$amount?'PAYMENT_PENDING':'NOT_REQUIRED';
 $status=$amount?'PAYMENT_PENDING':'AWAITING_SYNC';
-q('INSERT INTO appointments(id,patient_id,doctor_id,visit_date,amount_paise,status,payment_status,followup_of) VALUES (?,?,?,?,?,?,?,?)',[$aid,$pid,$doctor,$date,$amount,$status,$pay,$origin['id']??null]);
+$ids=appointmentClinicIdentifiers($pid,$doctor);
+q('INSERT INTO appointments(id,patient_id,doctor_id,visit_date,amount_paise,status,payment_status,followup_of,patient_internal_id,doctor_internal_id,clinic_patient_id,clinic_doctor_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[$aid,$pid,$doctor,$date,$amount,$status,$pay,$origin['id']??null,$ids['patient_internal_id'],$ids['doctor_internal_id'],$ids['clinic_patient_id'],$ids['clinic_doctor_id']]);
 if(!$amount)enqueue('appointment',['id'=>$aid,'patient_id'=>$pid,'doctor_id'=>$doctor,'date'=>$date,'amount_paise'=>0,'payment_id'=>null]);
 });
 }catch(PDOException $e){if($e->getCode()==='23000')fail('An active appointment already exists',409);
