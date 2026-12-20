@@ -3,3 +3,17 @@ test('commit before immediate token update and ack',async()=>{const calls=[];con
 test('failed token post never acknowledges and retry reuses same local result',async()=>{let fail=true,creates=0,acks=0;const repo={appointment:async()=>{creates++;return{id:'b',clinic_id:'1',token:7}}};const api={request:async(op)=>{if(op==='pull')return[{event_id:'e',kind:'appointment',payload:{id:'b'}}];if(op==='update-token'&&fail)throw Error('offline');if(op==='ack')acks++}};const s=new Synchronizer(repo,api,()=>{});assert.equal((await s.appointments()).failed,1);assert.equal(acks,0);fail=false;assert.equal((await s.appointments()).failed,0);assert.equal(creates,2);assert.equal(acks,1);});
 test('SQL Server adapter fails closed without approved procedures',async()=>{const Repo=require('../src/mssql-repository');await assert.rejects(new Repo({}).test(),/SQL_MAPPING_NOT_APPROVED/);});
 
+
+
+test('registration and booking in one pull refresh clinic patient ID before booking',async()=>{
+    let registered=false, booked=false, registrationAck=false;
+    const repo={register:async()=>{registered=true;},masters:async()=>({patients:[{id:'web-p',clinic_patient_id:'100'}]}),appointment:async(p)=>{assert.equal(p.clinic_patient_id,'100');assert.equal(p.clinic_doctor_id,'42');booked=true;return{id:'b',clinic_id:'c',token:1}}};
+    const api={request:async(op,v)=>{
+        if(op==='pull')return [...(!registrationAck?[{event_id:'r',kind:'registration',payload:{id:'web-p'}}]:[]),{event_id:'b',kind:'appointment',payload:{id:'b',patient_id:'web-p',doctor_id:'web-d',clinic_patient_id:registrationAck?'100':null,clinic_doctor_id:'42'}}];
+        if(op==='push')assert.equal(v.patients[0].clinic_patient_id,'100');
+        if(op==='ack'&&v.event_id==='r')registrationAck=true;
+    }};
+    const sync=new Synchronizer(repo,api,()=>{});
+    await sync.appointments();assert.equal(registered,true);assert.equal(registrationAck,true);assert.equal(booked,false);
+    await sync.appointments();assert.equal(booked,true);
+});

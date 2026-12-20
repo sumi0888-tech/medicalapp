@@ -68,7 +68,14 @@ function device(): void {
     }
 }
 function rate(string $scope):void{$key=hash('sha256',$scope.($_SERVER['REMOTE_ADDR']??''));q('INSERT INTO auth_limits(bucket,attempts) VALUES (?,1) ON DUPLICATE KEY UPDATE attempts=IF(window_start < UTC_TIMESTAMP()-INTERVAL 15 MINUTE,1,attempts+1),window_start=IF(window_start < UTC_TIMESTAMP()-INTERVAL 15 MINUTE,UTC_TIMESTAMP(),window_start)',[$key]);if(one('SELECT attempts FROM auth_limits WHERE bucket=?',[$key])['attempts']>15)fail('Try again later',429);}
-function enqueue(string $kind,array $payload):void{q('INSERT INTO outbox(event_id,kind,payload) VALUES (?,?,?)',[id(),$kind,json_encode($payload,JSON_THROW_ON_ERROR)]);}
+function appointmentClinicIdentifiers(string $patientId,string $doctorId): array {
+    $row=one('SELECT p.clinic_patient_id,d.clinic_doctor_id FROM patients p CROSS JOIN doctors d WHERE p.id=? AND d.id=?',[$patientId,$doctorId]);
+    if(!$row)throw new RuntimeException('Appointment master missing');
+    return $row;
+}
+function enqueue(string $kind,array $payload):void{
+    if($kind==='appointment')$payload=array_merge($payload,appointmentClinicIdentifiers($payload['patient_id'],$payload['doctor_id']));
+    q('INSERT INTO outbox(event_id,kind,payload) VALUES (?,?,?)',[id(),$kind,json_encode($payload,JSON_THROW_ON_ERROR)]);}
 function cleanPatient(array $p):array{return array_merge(json_decode($p['details'],true)?:[],['id'=>$p['id'],'name'=>$p['name'],'mobile'=>$p['mobile'],'registration'=>$p['registration']]);}
 function cleanDoctor(array $d):array{return array_merge(['off'=>[],'visible'=>true],json_decode($d['details'],true)?:[],['id'=>$d['id'],'name'=>$d['name'],'fee'=>$d['fee_paise']/100,'active'=>(bool)$d['active']]);}
 function cleanAppointment(array $a):array{return ['id'=>$a['id'],'patient'=>$a['patient_id'],'doctor'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount'=>$a['amount_paise']/100,'status'=>match($a['status']){'CONFIRMED'=>'Confirmed','COMPLETED'=>'Completed','CANCELLED'=>'Cancelled','CANCELLATION_REQUESTED'=>'Cancellation Requested','PAYMENT_PENDING'=>'Payment Pending',default=>'Pending Clinic Verification'},'payment'=>match($a['payment_status']){'PAID'=>'Paid','NOT_REQUIRED'=>'Not Required','REFUND_PENDING'=>'Refund Pending','REFUNDED'=>'Refunded',default=>'Pending'},'token'=>$a['token'],'clinicId'=>$a['clinic_id'],'paymentId'=>$a['payment_id'],'followupOf'=>$a['followup_of'],'sync'=>$a['clinic_id']?'Synced':'Pending','method'=>$a['amount_paise']?'Online':'Free follow-up','source'=>'Online','createdAt'=>$a['created_at']];}
@@ -102,3 +109,4 @@ function validateAdminCaptcha(string $response): bool {
 function bookingId(): string {
     return strtoupper(bin2hex(random_bytes(4)));
 }
+

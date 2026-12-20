@@ -7,12 +7,12 @@ All IDs exposed to the web are stable IDs. New patient/booking writes must prese
 
 | Procedure config key | Bound inputs | Required result columns |
 |---|---|---|
-| patients | none | id, registration, mobile, name, details (JSON text) |
-| doctors | none | id, name, fee_paise, active (0/1), details (JSON text with specialty and off dates) |
+| patients | none | id, clinic_patient_id, registration, mobile, name, details (JSON text) |
+| doctors | none | id, clinic_doctor_id, name, fee_paise, active (0/1), details (JSON text with specialty and off dates) |
 | register | web_patient_id, patient_name, mobile, details_json | id (web patient ID), registration (clinic-generated registration) |
-| appointment | web_booking_id, patient_id, doctor_id, visit_date, amount_paise, payment_id (nullable) | id (web booking ID), clinic_id, token (positive integer) |
+| appointment | web_booking_id, patient_id, doctor_id, visit_date, amount_paise, payment_id (nullable); clinic_patient_id and clinic_doctor_id (nullable, in file mode or opted-in procedures) | id (web booking ID), clinic_id, token (positive integer) |
 | cancel | web_booking_id | accepted (1 only after durable acceptance) |
-| tokens | none | doctor_id, visit_date, token (running consultation token) |
+| tokens | none | doctor_id, clinic_doctor_id (recommended), visit_date, token (running consultation token) |
 | appointmentStatuses | none | id (web booking ID), status (COMPLETED or CANCELLED) |
 
 Each write procedure must be transactional and idempotent. The appointment procedure must return exactly the same clinic_id/token for repeated web_booking_id calls; a unique constraint or equivalent durable mechanism is required. Never allocate a second token on retry. Allocate tokens according to the clinic's real policy (the MySQL test adapter uses a doctor/date counter). Patient creation must also be idempotent. Cancellation acceptance is not final cancellation; publish CANCELLED only when confirmed by the clinic. The running token is distinct from the allocated patient token, and changes when clinic staff progress consultations. Empty result sets are valid for the read procedures, but writes must return the confirmation row. The router retries the hosted outbox until token update and ACK succeed; SQL procedures therefore must commit before returning.
@@ -31,3 +31,10 @@ pack may be supplied to the local build script via -ClinicSqlZip. The installer
 copies them into ProgramData/AnujClinicRouter/sql-queries without overwriting
 existing files. Run the approved database setup script manually on a test copy.
 The connectivity check is independent of mapping approval.
+
+
+## Clinic identifiers (v0.1.3)
+- Return a stable web reference in `id` and the actual local primary identifier in `clinic_patient_id` / `clinic_doctor_id`. The SQL patient adapter falls back to the returned registration when the explicit patient column is omitted; the doctor adapter does not guess an ID.
+- Editable appointment batches now receive both web and clinic IDs. Resolve the local records with the clinic IDs, validate the relationship to the web references, and use a verified existing local mapping if an ID is absent; otherwise reject and retry. Never create a new doctor from a booking. Do not interpolate IDs into SQL text.
+- Existing stored procedures retain their signatures by default. After changing the appointment procedure to accept both additional nullable parameters, set `database.clinicIdentifiers=true` in the private config. Return explicit identifiers in the master result sets. Revalidate changed SQL files.
+- Before importing doctors to an existing website, explicitly link each existing web doctor to its clinic primary ID using the website migration instructions. This preserves appointments, configured fees and schedules. Use the stored source ID to translate running-token doctor references.

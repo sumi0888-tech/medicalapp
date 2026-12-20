@@ -19,6 +19,12 @@ function identifier(v) {
     if ((typeof v !== 'string' && typeof v !== 'number') || String(v).length===0) throw invalid('MISSING_SQL_IDENTIFIER');
     return String(v);
 }
+function clinicIdentifier(v) {
+    if(v==null)return null;
+    const id=identifier(v);
+    if(!/^[^\x00-\x20\x7f]{1,64}$/u.test(id))throw invalid('INVALID_CLINIC_IDENTIFIER');
+    return id;
+}
 function details(v) {
     if (v==null) return {};
     const parsed=typeof v==='string'?JSON.parse(v):v;
@@ -115,7 +121,13 @@ class SqlServerRepository {
         return p.id;
     }
     async appointment(p) {
-        const rows=await this.execute('appointment',{web_booking_id:p.id,patient_id:p.patient_id,doctor_id:p.doctor_id,visit_date:asDate(p.date),amount_paise:integer(p.amount_paise),payment_id:p.payment_id??null});
+        const params={web_booking_id:p.id,patient_id:p.patient_id,doctor_id:p.doctor_id,visit_date:asDate(p.date),amount_paise:integer(p.amount_paise),payment_id:p.payment_id??null};
+        // File mappings and opted-in procedures receive separate clinic IDs; keep old procedure signatures working.
+        if(this.queries||this.config.clinicIdentifiers===true){
+            params.clinic_patient_id=clinicIdentifier(p.clinic_patient_id);
+            params.clinic_doctor_id=clinicIdentifier(p.clinic_doctor_id);
+        }
+        const rows=await this.execute('appointment',params);
         const row=rows[0];
         if(identifier(row?.id)!==String(p.id)) throw invalid('BOOKING_REFERENCE_MISMATCH');
         return {id:p.id,clinic_id:identifier(row.clinic_id),token:integer(row.token,1)};
@@ -125,12 +137,16 @@ class SqlServerRepository {
         if(Number(rows[0]?.accepted)!==1) throw invalid('CANCELLATION_NOT_ACCEPTED');
     }
     async masters() {
-        const patients=(await this.execute('patients')).map(p=>({id:identifier(p.id),registration:identifier(p.registration),mobile:identifier(p.mobile),name:identifier(p.name),details:details(p.details)}));
-        const doctors=(await this.execute('doctors')).map(d=>({id:identifier(d.id),name:identifier(d.name),fee_paise:integer(d.fee_paise),active:integer(Number(d.active),0)===1?1:0,details:details(d.details)}));
+        const patients=(await this.execute('patients')).map(p=>({id:identifier(p.id),registration:identifier(p.registration),clinic_patient_id:clinicIdentifier(p.clinic_patient_id??p.registration),mobile:identifier(p.mobile),name:identifier(p.name),details:details(p.details)}));
+        const doctors=(await this.execute('doctors')).map(d=>{
+            const sourceId=clinicIdentifier(d.clinic_doctor_id);
+            if((this.queries||this.config.clinicIdentifiers===true)&&sourceId===null)throw invalid('SQL_CLINIC_DOCTOR_ID_MISSING');
+            return {id:identifier(d.id),clinic_doctor_id:sourceId,name:identifier(d.name),fee_paise:integer(d.fee_paise),active:integer(Number(d.active),0)===1?1:0,details:details(d.details)};
+        });
         return {patients,doctors};
     }
     async tokens() {
-        return (await this.execute('tokens')).map(t=>({doctor_id:identifier(t.doctor_id),visit_date:asDate(t.visit_date),token:integer(t.token,1)}));
+        return (await this.execute('tokens')).map(t=>({doctor_id:identifier(t.doctor_id),...(t.clinic_doctor_id==null?{}:{clinic_doctor_id:clinicIdentifier(t.clinic_doctor_id)}),visit_date:asDate(t.visit_date),token:integer(t.token,1)}));
     }
     async appointmentStatuses() {
         return (await this.execute('appointmentStatuses')).map(a=>{
@@ -141,4 +157,5 @@ class SqlServerRepository {
     async close() { this.mappingReady=false; if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }
 }
 module.exports=SqlServerRepository;
+
 

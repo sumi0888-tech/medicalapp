@@ -24,3 +24,27 @@ No patient data, credentials or payment secrets should be committed. The site st
 API request handlers now live in private/actions/ (one file per operation). The public API dispatcher checks the operation against an allowlist. Browser forms submit ordinary POST requests; payment checkout uses a short jQuery AJAX handler. JSON API consumers including the router continue to use the existing endpoints.
 
 For XAMPP/Apache, set the virtual host document root directly to web-app/public. Do not expose the private directory as a subfolder of htdocs. For local debugging set APP_DEBUG to 1 only in development; error details go to the PHP error log, not a patient's browser.
+
+
+## Clinic-side identifiers
+For existing hosted installations, back up the database and execute
+`db/web-mysql-schema/updates/004-clinic-identifiers.sql` once **before** deploying
+the updated PHP. Fresh installs already contain the columns in the initial schema.
+The migration leaves IDs nullable and does not infer local IDs from test/demo IDs.
+
+Before switching provider or importing real clinic masters, verify the existing web
+doctor records against the clinic master. Set the verified local ID on each existing
+web record (example placeholders only; replace with actual verified values):
+```sql
+SELECT id, name, clinic_doctor_id FROM doctors;
+UPDATE doctors SET clinic_doctor_id = 'VERIFIED_LOCAL_ID'
+WHERE id = 'EXISTING_WEB_ID' AND clinic_doctor_id IS NULL;
+```
+Do not change the existing website primary IDs. Reconcile previous test mappings
+before using a real clinic. The API will reject conflicting identifiers and will
+not auto-link a doctor by name. Existing doctor fees, schedules, and visibility
+remain website-managed. The router publishes the source IDs in its authenticated
+master sync; appointment events include both website IDs and the clinic IDs, and
+pull refreshes identifiers on outstanding events. Missing IDs stay null until
+mapped; local SQL must resolve them safely or retry. Only one active router may
+use this website's clinic queue.

@@ -14,8 +14,8 @@ function fakeDriver(allowed=1){
             return {input(k,v){params[k]=v;return this;},async query(sql){calls.push(['query',sql,{...params}]);return {recordset:[{allowed,connected:1}]};},async execute(name){
                 calls.push([name,{...params}]);
                 const data={
-                    [procedures.patients]:[{id:'p1',registration:'R1',mobile:'9000000000',name:'Demo',details:'{}'}],
-                    [procedures.doctors]:[{id:'d1',name:'Demo Doctor',fee_paise:50000,active:true,details:'{"off":[]}'}],
+                    [procedures.patients]:[{id:'p1',clinic_patient_id:101,registration:'R1',mobile:'9000000000',name:'Demo',details:'{}'}],
+                    [procedures.doctors]:[{id:'d1',clinic_doctor_id:42,name:'Demo Doctor',fee_paise:50000,active:true,details:'{"off":[]}'}],
                     [procedures.register]:[{id:params.web_patient_id,registration:'R2'}],
                     [procedures.cancel]:[{accepted:1}],
                     [procedures.tokens]:[{doctor_id:'d1',visit_date:new Date('2026-12-20T00:00:00Z'),token:2}],
@@ -36,7 +36,7 @@ test('SQL mapping verifies all procedure permissions and defaults to encrypted t
     const {driver,calls}=fakeDriver();const repo=new SqlServerRepository(sqlConfig,driver);
     try{await repo.test();assert.equal(calls.filter(c=>c[0]==='query').length,8);
     assert.deepEqual(calls[0][1],{encrypt:true,trustServerCertificate:false});
-    const masters=await repo.masters();assert.equal(masters.patients[0].registration,'R1');assert.equal(masters.doctors[0].active,1);
+    const masters=await repo.masters();assert.equal(masters.patients[0].registration,'R1');assert.equal(masters.doctors[0].active,1);assert.equal(masters.patients[0].clinic_patient_id,'101');assert.equal(masters.doctors[0].clinic_doctor_id,'42');
     await repo.register({id:'p2',name:'Demo2',mobile:'9000000001'});await repo.cancel({id:'b1'});
     assert.deepEqual(await repo.tokens(),[{doctor_id:'d1',visit_date:'2026-12-20',token:2}]);
     assert.deepEqual(await repo.appointmentStatuses(),[{id:'b1',status:'COMPLETED'}]);
@@ -44,10 +44,10 @@ test('SQL mapping verifies all procedure permissions and defaults to encrypted t
 });
 test('SQL adapter returns approved write results, retry preserves token and hosted ACK follows token update',async()=>{
     const {driver,calls}=fakeDriver();const repo=new SqlServerRepository(sqlConfig,driver);
-    const p={id:'b1',patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:50000,payment_id:'pay_test'};
+    const p={id:'b1',patient_id:'p1',doctor_id:'d1',clinic_patient_id:'101',clinic_doctor_id:'42',date:'2026-12-20',amount_paise:50000,payment_id:'pay_test'};
     try{await repo.test();
     const first=await repo.appointment(p),second=await repo.appointment({...p,id:'b2'});assert.equal(first.token,1);assert.equal(second.token,2);assert.deepEqual(await repo.appointment(p),first);
-    assert.equal(calls.find(c=>c[0]===procedures.appointment)[1].web_booking_id,'b1');
+    assert.equal(calls.find(c=>c[0]===procedures.appointment)[1].web_booking_id,'b1');assert.equal('clinic_doctor_id' in calls.find(c=>c[0]===procedures.appointment)[1],false);
     let fail=true,ops=[];const api={request:async(op,v)=>{ops.push(op);if(op==='pull')return [{event_id:'e1',kind:'appointment',payload:p}];if(op==='update-token'){assert.deepEqual(v,first);if(fail)throw Error('offline')}}};
     const sync=new Synchronizer(repo,api,()=>{});await sync.appointments();assert.deepEqual(ops,['pull','update-token']);fail=false;ops=[];await sync.appointments();assert.deepEqual(ops,['pull','update-token','ack']);
     }finally{await repo.close();}
@@ -85,9 +85,15 @@ test('SQL file mode loads local approved batches, binds parameters and skips unc
     try{
         await repo.test();
         const id="b1' OR 1=1 --";
-        assert.deepEqual(await repo.appointment({id,patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:40000}),{id,clinic_id:'c1',token:4});
+        assert.deepEqual(await repo.appointment({id,patient_id:'p1',doctor_id:'d1',clinic_patient_id:'101',clinic_doctor_id:'42',date:'2026-12-20',amount_paise:40000}),{id,clinic_id:'c1',token:4});
         assert.equal(calls[1].sql,sqls.appointment);
         assert.equal(calls[1].params.web_booking_id,id);
+        assert.equal(calls[1].params.patient_id,'p1');
+        assert.equal(calls[1].params.doctor_id,'d1');
+        assert.equal(calls[1].params.clinic_patient_id,'101');
+        assert.equal(calls[1].params.clinic_doctor_id,'42');
+        await repo.appointment({id:'b2',patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:0});
+        assert.equal(calls[2].params.clinic_patient_id,null);
         await assert.rejects(repo.tokens(),/SQL_RUNNING_TOKEN_NOT_CONFIGURED/);
         assert.deepEqual(await repo.appointmentStatuses(),[]);
         await assert.rejects(repo.cancel({id}),/SQL_QUERY_NOT_CONFIGURED/);
@@ -101,5 +107,15 @@ test('SQL connectivity can be checked without schema approval; sync still fails 
     const {driver,calls}=fakeDriver();const repo=new SqlServerRepository({...sqlConfig,schemaApproved:false},driver);
     try{await repo.testConnection();assert.equal(calls.length,2);assert.match(calls[1][1],/SELECT 1/);
         await assert.rejects(repo.test(),/SQL_MAPPING_NOT_APPROVED/);
+    }finally{await repo.close();}
+});
+
+
+test('opted-in procedures receive clinic IDs separately from web IDs',async()=>{
+    const {driver,calls}=fakeDriver();const repo=new SqlServerRepository({...sqlConfig,clinicIdentifiers:true},driver);
+    try{await repo.test();await repo.appointment({id:'b1',patient_id:'web-p',doctor_id:'web-d',clinic_patient_id:101,clinic_doctor_id:42,date:'2026-12-20',amount_paise:0});
+        const params=calls.find(c=>c[0]===procedures.appointment)[1];
+        assert.equal(params.patient_id,'web-p');assert.equal(params.clinic_patient_id,'101');
+        assert.equal(params.doctor_id,'web-d');assert.equal(params.clinic_doctor_id,'42');
     }finally{await repo.close();}
 });

@@ -1,7 +1,17 @@
 <?php
 require __DIR__.'/../../../../private/bootstrap.php';
 device();$op=$_GET['op']??'';
-if($op==='pull'){respond(array_map(function($r){$r['payload']=json_decode($r['payload'],true);return $r;},q('SELECT event_id,kind,payload FROM outbox WHERE acked_at IS NULL ORDER BY id LIMIT 100')->fetchAll()));}
+if($op==='pull'){
+    respond(array_map(function($r){
+        $r['payload']=json_decode($r['payload'],true,512,JSON_THROW_ON_ERROR);
+        if($r['kind']==='appointment'){
+            $a=one('SELECT patient_id,doctor_id FROM appointments WHERE id=?',[$r['payload']['id']]);
+            if(!$a)throw new RuntimeException('Appointment missing');
+            $r['payload']=array_merge($r['payload'],$a,appointmentClinicIdentifiers($a['patient_id'],$a['doctor_id']));
+        }
+        return $r;
+    },q('SELECT event_id,kind,payload FROM outbox WHERE acked_at IS NULL ORDER BY id LIMIT 100')->fetchAll()));
+}
 requirePost();$v=body();
 if($op==='heartbeat'){
     // Authorized router diagnostics: no credentials, SQL text or patient data in the response.
@@ -29,5 +39,61 @@ if($op==='heartbeat'){
 }
 if($op==='ack'){q('UPDATE outbox SET acked_at=UTC_TIMESTAMP() WHERE event_id=?',[$v['event_id']??'']);respond(true);}
 if($op==='update-token'){tx(function()use($v){$a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$v['id']??'']);if(!$a||!in_array($a['status'],['AWAITING_SYNC','CONFIRMED','CANCELLATION_REQUESTED']))throw new RuntimeException('Invalid appointment');$token=filter_var($v['token']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$clinic=(string)($v['clinic_id']??'');if(!$token||!$clinic)throw new RuntimeException('Invalid token');if($a['clinic_id']&&($a['clinic_id']!==$clinic||(int)$a['token']!==$token))throw new RuntimeException('Conflicting token');q("UPDATE appointments SET clinic_id=?,token=?,status=IF(status='CANCELLATION_REQUESTED',status,'CONFIRMED') WHERE id=?",[$clinic,$token,$a['id']]);});respond(true);}
-if($op==='push'){tx(function()use($v){foreach($v['patients']??[] as $p){q('INSERT INTO patients(id,registration,mobile,name,details) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE registration=IF(id=VALUES(id),VALUES(registration),registration),mobile=IF(id=VALUES(id),VALUES(mobile),mobile),name=IF(id=VALUES(id),VALUES(name),name),details=IF(id=VALUES(id),VALUES(details),details)',[$p['id'],$p['registration'],$p['mobile'],$p['name'],json_encode($p['details'])]);}foreach($v['doctors']??[] as $d)q('INSERT INTO doctors(id,name,fee_paise,active,details) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE name=VALUES(name),fee_paise=VALUES(fee_paise),active=VALUES(active),details=VALUES(details)',[$d['id'],$d['name'],$d['fee_paise'],$d['active'],json_encode($d['details'])]);foreach($v['appointments']??[] as $a){if(in_array($a['status']??'',['COMPLETED','CANCELLED'],true))q("UPDATE appointments SET status=?,payment_status=IF(?='CANCELLED' AND payment_status='PAID','REFUND_PENDING',payment_status) WHERE id=? AND clinic_id IS NOT NULL AND status NOT IN ('CANCELLED','COMPLETED')",[$a['status'],$a['status'],$a['id']]);}foreach($v['tokens']??[] as $t)q('INSERT INTO running_tokens(doctor_id,visit_date,token) VALUES (?,?,?) ON DUPLICATE KEY UPDATE token=VALUES(token),updated_at=UTC_TIMESTAMP(6)',[$t['doctor_id'],$t['visit_date'],$t['token']]);});respond(true);}
+// Clinic identifiers are accepted only from the authenticated router.
+function syncClinicIdentifier($value): ?string {
+    if($value===null)return null;
+    if(!is_string($value)&&!is_int($value))throw new RuntimeException('Invalid clinic identifier');
+    $value=(string)$value;
+    if(!preg_match('/^[^\x00-\x20\x7f]{1,64}$/uD',$value))throw new RuntimeException('Invalid clinic identifier');
+    return $value;
+}
+function syncPatientMaster(array $p): void {
+    $source=syncClinicIdentifier($p['clinic_patient_id']??null);
+    $byId=one('SELECT id,clinic_patient_id,registration FROM patients WHERE id=? FOR UPDATE',[$p['id']]);
+    $bySource=$source===null?null:one('SELECT id,clinic_patient_id,registration FROM patients WHERE clinic_patient_id=? FOR UPDATE',[$source]);
+    $byRegistration=one('SELECT id,clinic_patient_id,registration FROM patients WHERE registration=? FOR UPDATE',[$p['registration']]);
+    if($byRegistration&&!$byId&&!$bySource&&$source===null)throw new RuntimeException('Unlinked patient registration');
+    $row=$byId??$bySource??$byRegistration;
+    foreach([$bySource,$byRegistration] as $match){
+        if($match&&$row&&$match['id']!==$row['id'])throw new RuntimeException('Conflicting patient mapping');
+    }
+    if($row){
+        if($source!==null&&$row['clinic_patient_id']!==null&&$row['clinic_patient_id']!==$source)throw new RuntimeException('Conflicting clinic patient ID');
+        // Registration is an independent unique key; never change it to another patient's registration.
+        q('UPDATE patients SET registration=?,clinic_patient_id=COALESCE(clinic_patient_id,?),mobile=?,name=?,details=? WHERE id=?',[$p['registration'],$source,$p['mobile'],$p['name'],json_encode($p['details'],JSON_THROW_ON_ERROR),$row['id']]);
+    }else{
+        q('INSERT INTO patients(id,registration,clinic_patient_id,mobile,name,details) VALUES (?,?,?,?,?,?)',[$p['id'],$p['registration'],$source,$p['mobile'],$p['name'],json_encode($p['details'],JSON_THROW_ON_ERROR)]);
+    }
+}
+function syncDoctorMaster(array $d): void {
+    $source=syncClinicIdentifier($d['clinic_doctor_id']??null);
+    $byId=one('SELECT id,clinic_doctor_id FROM doctors WHERE id=? FOR UPDATE',[$d['id']]);
+    $bySource=$source===null?null:one('SELECT id,clinic_doctor_id FROM doctors WHERE clinic_doctor_id=? FOR UPDATE',[$source]);
+    if($byId&&$bySource&&$byId['id']!==$bySource['id'])throw new RuntimeException('Conflicting doctor mapping');
+    $row=$byId??$bySource;
+    if($row){
+        if($source!==null&&$row['clinic_doctor_id']!==null&&$row['clinic_doctor_id']!==$source)throw new RuntimeException('Conflicting clinic doctor ID');
+        // Website fees, visibility, schedules and other admin settings remain authoritative.
+        q('UPDATE doctors SET name=?,clinic_doctor_id=COALESCE(clinic_doctor_id,?) WHERE id=?',[$d['name'],$source,$row['id']]);
+    }else{
+        if($source!==null&&one('SELECT id FROM doctors WHERE name=? LIMIT 1 FOR UPDATE',[$d['name']]))throw new RuntimeException('Existing doctor must be explicitly linked');
+        q('INSERT INTO doctors(id,clinic_doctor_id,name,fee_paise,active,details) VALUES (?,?,?,?,?,?)',[$d['id'],$source,$d['name'],$d['fee_paise'],$d['active'],json_encode($d['details'],JSON_THROW_ON_ERROR)]);
+    }
+}
+if($op==='push'){
+    tx(function()use($v){
+        foreach($v['patients']??[] as $p)syncPatientMaster($p);
+        foreach($v['doctors']??[] as $d)syncDoctorMaster($d);
+        foreach($v['appointments']??[] as $a){
+            if(in_array($a['status']??'',['COMPLETED','CANCELLED'],true))q("UPDATE appointments SET status=?,payment_status=IF(?='CANCELLED' AND payment_status='PAID','REFUND_PENDING',payment_status) WHERE id=? AND clinic_id IS NOT NULL AND status NOT IN ('CANCELLED','COMPLETED')",[$a['status'],$a['status'],$a['id']]);
+        }
+        foreach($v['tokens']??[] as $t){
+            $source=syncClinicIdentifier($t['clinic_doctor_id']??null);
+            $doctor=$source===null?one('SELECT id FROM doctors WHERE id=?',[$t['doctor_id']]):one('SELECT id FROM doctors WHERE clinic_doctor_id=?',[$source]);
+            if(!$doctor)throw new RuntimeException('Unknown token doctor');
+            q('INSERT INTO running_tokens(doctor_id,visit_date,token) VALUES (?,?,?) ON DUPLICATE KEY UPDATE token=VALUES(token),updated_at=UTC_TIMESTAMP(6)',[$doctor['id'],$t['visit_date'],$t['token']]);
+        }
+    });
+    respond(true);
+}
 fail('Unknown sync operation',404);
