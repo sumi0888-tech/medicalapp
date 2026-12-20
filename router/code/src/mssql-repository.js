@@ -25,6 +25,18 @@ function clinicIdentifier(v) {
     if(!/^[^\x00-\x20\x7f]{1,64}$/u.test(id))throw invalid('INVALID_CLINIC_IDENTIFIER');
     return id;
 }
+function optionalText(v, max) {
+    if(v==null||v==='')return null;
+    if(typeof v!=='string'||v.length>max||/[\x00-\x1f]/.test(v))throw invalid('INVALID_SQL_PROFILE_FIELD');
+    return v;
+}
+function optionalDate(v) {
+    if(v==null||v==='')return null;
+    const date=asDate(v);
+    const parsed=new Date(date+'T00:00:00Z');
+    if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==date)throw invalid('INVALID_SQL_DATE');
+    return date;
+}
 function details(v) {
     if (v==null) return {};
     const parsed=typeof v==='string'?JSON.parse(v):v;
@@ -116,7 +128,15 @@ class SqlServerRepository {
         return result.recordset;
     }
     async register(p) {
-        const rows=await this.execute('register',{web_patient_id:p.id,patient_name:p.name,mobile:p.mobile,details_json:JSON.stringify(p.details||{})});
+        const params={web_patient_id:p.id,patient_name:p.name,mobile:p.mobile,details_json:JSON.stringify(p.details||{})};
+        // The Windows legacy database cannot parse JSON. Bind scalar profile inputs.
+        if(this.queries){
+            const d=p.details||{};
+            Object.assign(params,{patient_title:optionalText(d.title,50),patient_gender:optionalText(d.gender,50),
+                patient_dob:optionalDate(d.dob),patient_address:optionalText(d.address,200),
+                patient_city:optionalText(d.city,50),patient_state:optionalText(d.state,50),patient_father:optionalText(d.father,50)});
+        }
+        const rows=await this.execute('register',params);
         if(identifier(rows[0]?.id)!==String(p.id) || !rows[0]?.registration) throw invalid('REGISTRATION_NOT_CONFIRMED');
         return p.id;
     }
@@ -126,6 +146,10 @@ class SqlServerRepository {
         if(this.queries||this.config.clinicIdentifiers===true){
             params.clinic_patient_id=clinicIdentifier(p.clinic_patient_id);
             params.clinic_doctor_id=clinicIdentifier(p.clinic_doctor_id);
+        }
+        if(this.queries){
+            params.payment_method=optionalText(p.payment_method,32);
+            params.payment_recorded_date=optionalDate(p.payment_recorded_date);
         }
         const rows=await this.execute('appointment',params);
         const row=rows[0];

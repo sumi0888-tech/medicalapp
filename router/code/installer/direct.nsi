@@ -1,7 +1,7 @@
 Unicode true
 Name "Anuj Nursing Home Sync Router"
 !ifndef ROUTER_VERSION
- !define ROUTER_VERSION "0.1.3"
+ !define ROUTER_VERSION "0.1.4"
 !endif
 OutFile "..\dist\AnujNursingHome-SyncRouter-Setup-${ROUTER_VERSION}.exe"
 InstallDir "$PROGRAMFILES64\Anuj Nursing Home Sync Router"

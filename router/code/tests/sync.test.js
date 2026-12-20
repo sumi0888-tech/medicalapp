@@ -17,3 +17,11 @@ test('registration and booking in one pull refresh clinic patient ID before book
     await sync.appointments();assert.equal(registered,true);assert.equal(registrationAck,true);assert.equal(booked,false);
     await sync.appointments();assert.equal(booked,true);
 });
+
+test('large master synchronization is split into bounded batches',async()=>{
+    const patients=Array.from({length:620},(_,i)=>({id:String(i),details:{notes:'x'.repeat(3000)}}));
+    const batches=[];
+    const sync=new Synchronizer({masters:async()=>({patients,doctors:[{id:'d'}]})},{request:async(op,p)=>{assert.equal(op,'push');assert.ok(Buffer.byteLength(JSON.stringify(p))<=512*1024);batches.push(p);}},()=>{});
+    await sync.masters();assert.deepEqual(batches[0],{doctors:[{id:'d'}]});
+    assert.equal(batches.flatMap(p=>p.patients||[]).length,620);
+});

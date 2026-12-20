@@ -4,9 +4,24 @@ class Api{
 }
 class Synchronizer{
  constructor(repository,api,log){this.repository=repository;this.api=api;this.log=log;}
- async appointments(){let failed=0;if(this.repository.pendingTokens){for(const e of await this.repository.pendingTokens()){try{await this.api.request('update-token',e.payload);await this.repository.acknowledgeToken(e.event_id);}catch{failed++;this.log('error','Local token outbox retained','appointment');}}}const events=await this.api.request('pull');const newlyRegistered=new Set();for(const e of events){try{if(e.kind==='registration'){await this.repository.register(e.payload);await this.api.request('push',await this.repository.masters());newlyRegistered.add(e.payload.id);}else if(e.kind==='appointment'){if(newlyRegistered.has(e.payload.patient_id)&&e.payload.clinic_patient_id==null)continue;const result=await this.repository.appointment(e.payload);await this.api.request('update-token',result);if(this.repository.acknowledgeToken)await this.repository.acknowledgeToken(result.id);}else if(e.kind==='cancel'){await this.repository.cancel(e.payload);}else throw Error('Unsupported event');await this.api.request('ack',{event_id:e.event_id});this.log('info','Event acknowledged',e.kind);}catch(err){failed++;this.log('error','Event retained for retry',e.kind);}}return {failed};}
+ async appointments(){let failed=0;if(this.repository.pendingTokens){for(const e of await this.repository.pendingTokens()){try{await this.api.request('update-token',e.payload);await this.repository.acknowledgeToken(e.event_id);}catch{failed++;this.log('error','Local token outbox retained','appointment');}}}const events=await this.api.request('pull');const newlyRegistered=new Set();for(const e of events){try{if(e.kind==='registration'){await this.repository.register(e.payload);const masters=await this.repository.masters();const registered=(masters.patients||[]).filter(p=>String(p.id)===String(e.payload.id));if(registered.length!==1||!registered[0].registration&&!registered[0].clinic_patient_id)throw Error('Registered patient master not found');await this.api.request('push',{patients:registered});newlyRegistered.add(e.payload.id);}else if(e.kind==='appointment'){if(newlyRegistered.has(e.payload.patient_id)&&e.payload.clinic_patient_id==null)continue;const result=await this.repository.appointment(e.payload);await this.api.request('update-token',result);if(this.repository.acknowledgeToken)await this.repository.acknowledgeToken(result.id);}else if(e.kind==='cancel'){await this.repository.cancel(e.payload);}else throw Error('Unsupported event');await this.api.request('ack',{event_id:e.event_id});this.log('info','Event acknowledged',e.kind);}catch(err){failed++;this.log('error','Event retained for retry',e.kind);}}return {failed};}
  async tokens(){await this.api.request('push',{tokens:await this.repository.tokens(),appointments:this.repository.appointmentStatuses?await this.repository.appointmentStatuses():[]});}
- async masters(){await this.api.request('push',await this.repository.masters());}
+ async masters(){
+   const records=await this.repository.masters();
+   // Hosted PHP limits each JSON request to 1 MiB. Large clinic masters must be chunked.
+   for(const kind of ['doctors','patients']){
+     let batch=[],bytes=32;
+     for(const row of records[kind]||[]){
+       const size=Buffer.byteLength(JSON.stringify(row),'utf8')+1;
+       if(size>512*1024-32)throw Error('Master row too large');
+       if(batch.length>=250||bytes+size>512*1024){
+         await this.api.request('push',{[kind]:batch});batch=[];bytes=32;
+       }
+       batch.push(row);bytes+=size;
+     }
+     if(batch.length)await this.api.request('push',{[kind]:batch});
+   }
+ }
  async heartbeat(){await this.api.request('heartbeat',{});}
 }
 module.exports={Api,Synchronizer};

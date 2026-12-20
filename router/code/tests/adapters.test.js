@@ -76,6 +76,7 @@ test('SQL file mode loads local approved batches, binds parameters and skips unc
             const params={};
             return {input(k,v){params[k]=v;return this;},async query(sql){
                 calls.push({sql,params:{...params}});
+                if(sql===sqls.register)return {recordset:[{id:params.web_patient_id,registration:'101'}]};
                 if(sql===sqls.appointment) return {recordset:[{id:params.web_booking_id,clinic_id:'c1',token:4}]};
                 return {recordset:[{connected:1}]};
             }};
@@ -94,6 +95,12 @@ test('SQL file mode loads local approved batches, binds parameters and skips unc
         assert.equal(calls[1].params.clinic_doctor_id,'42');
         await repo.appointment({id:'b2',patient_id:'p1',doctor_id:'d1',date:'2026-12-20',amount_paise:0});
         assert.equal(calls[2].params.clinic_patient_id,null);
+        await repo.register({id:'profile',name:'Demo Person',mobile:'9000000000',details:{dob:'2000-01-01',gender:'Male',address:'Test address'}});
+        assert.equal(calls[3].params.patient_dob,'2000-01-01');assert.equal(calls[3].params.patient_gender,'Male');
+        assert.equal(calls[3].params.patient_address,'Test address');assert.equal(calls[3].params.patient_title,null);
+        await assert.rejects(repo.register({id:'profile',name:'Demo',mobile:'9000000000',details:{dob:'2026-02-30'}}),/INVALID_SQL_DATE/);
+        await repo.appointment({id:'paid',patient_id:'p1',doctor_id:'d1',clinic_patient_id:'101',clinic_doctor_id:'42',date:'2026-12-20',amount_paise:40000,payment_id:'example-payment',payment_method:'upi',payment_recorded_date:'2026-12-19'});
+        assert.equal(calls[4].params.payment_method,'upi');assert.equal(calls[4].params.payment_recorded_date,'2026-12-19');
         await assert.rejects(repo.tokens(),/SQL_RUNNING_TOKEN_NOT_CONFIGURED/);
         assert.deepEqual(await repo.appointmentStatuses(),[]);
         await assert.rejects(repo.cancel({id}),/SQL_QUERY_NOT_CONFIGURED/);

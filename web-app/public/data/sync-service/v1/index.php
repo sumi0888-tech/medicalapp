@@ -49,9 +49,9 @@ function syncClinicIdentifier($value): ?string {
 }
 function syncPatientMaster(array $p): void {
     $source=syncClinicIdentifier($p['clinic_patient_id']??null);
-    $byId=one('SELECT id,clinic_patient_id,registration FROM patients WHERE id=? FOR UPDATE',[$p['id']]);
-    $bySource=$source===null?null:one('SELECT id,clinic_patient_id,registration FROM patients WHERE clinic_patient_id=? FOR UPDATE',[$source]);
-    $byRegistration=one('SELECT id,clinic_patient_id,registration FROM patients WHERE registration=? FOR UPDATE',[$p['registration']]);
+    $byId=one('SELECT id,clinic_patient_id,registration,details FROM patients WHERE id=? FOR UPDATE',[$p['id']]);
+    $bySource=$source===null?null:one('SELECT id,clinic_patient_id,registration,details FROM patients WHERE clinic_patient_id=? FOR UPDATE',[$source]);
+    $byRegistration=one('SELECT id,clinic_patient_id,registration,details FROM patients WHERE registration=? FOR UPDATE',[$p['registration']]);
     if($byRegistration&&!$byId&&!$bySource&&$source===null)throw new RuntimeException('Unlinked patient registration');
     $row=$byId??$bySource??$byRegistration;
     foreach([$bySource,$byRegistration] as $match){
@@ -60,7 +60,7 @@ function syncPatientMaster(array $p): void {
     if($row){
         if($source!==null&&$row['clinic_patient_id']!==null&&$row['clinic_patient_id']!==$source)throw new RuntimeException('Conflicting clinic patient ID');
         // Registration is an independent unique key; never change it to another patient's registration.
-        q('UPDATE patients SET registration=?,clinic_patient_id=COALESCE(clinic_patient_id,?),mobile=?,name=?,details=? WHERE id=?',[$p['registration'],$source,$p['mobile'],$p['name'],json_encode($p['details'],JSON_THROW_ON_ERROR),$row['id']]);
+        q('UPDATE patients SET registration=?,clinic_patient_id=COALESCE(clinic_patient_id,?),mobile=?,name=?,details=? WHERE id=?',[$p['registration'],$source,$p['mobile'],$p['name'],json_encode(array_replace(json_decode($row['details'],true)?:[],$p['details']),JSON_THROW_ON_ERROR),$row['id']]);
     }else{
         q('INSERT INTO patients(id,registration,clinic_patient_id,mobile,name,details) VALUES (?,?,?,?,?,?)',[$p['id'],$p['registration'],$source,$p['mobile'],$p['name'],json_encode($p['details'],JSON_THROW_ON_ERROR)]);
     }
