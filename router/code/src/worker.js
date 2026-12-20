@@ -18,10 +18,10 @@ async function run(){
     console.log('Clinic router started; local database connection verified. Press Ctrl+C to stop.');
     log('info','Router started; local database connection verified');
     let stopped=false;process.on('SIGTERM',()=>{stopped=true});process.on('SIGINT',()=>{stopped=true});
-    const intervals={appointments:15,tokens:10,masters:300,heartbeat:60,...c.intervals};const next={};
+    const intervals={appointments:15,tokens:10,masters:300,heartbeat:60,...(repo.hasPaymentHistory?.()?{payments:3600}:{}),...c.intervals};const next={};
     while(!stopped){
         for(const k of Object.keys(intervals)){
-            if(stopped||!['appointments','tokens','masters','heartbeat'].includes(k)||Date.now()<(next[k]||0))continue;
+            if(stopped||!['appointments','tokens','masters','heartbeat','payments'].includes(k)||Date.now()<(next[k]||0))continue;
             activeOperation=k;publish();let hasMore=false;
             try{
                 const result=await sync[k]();hasMore=result?.more===true;
@@ -37,7 +37,7 @@ async function run(){
                 log('error','Sync failed; will retry ('+code+')',k);
             }
             activeOperation=null;publish();
-            next[k]=Date.now()+(hasMore&&k==='masters'?1000:Math.max(5,Number(intervals[k])||60)*1000);
+            next[k]=Date.now()+(hasMore&&['masters','payments'].includes(k)?1000:Math.max(5,Number(intervals[k])||60)*1000);
         }
         publish();await new Promise(r=>setTimeout(r,1000));
     }
@@ -51,4 +51,5 @@ run().catch(async e=>{
     phase='failed';activeOperation=null;publish();process.exitCode=1;
     if(repository)try{await repository.close();}catch{/* no raw driver error */}
 });
+
 

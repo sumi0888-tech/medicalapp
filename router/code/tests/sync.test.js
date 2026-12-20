@@ -52,3 +52,18 @@ test('wrong provider cancellation and booking never reach local adapter',async()
  const api={request:async(op)=>{if(op==='pull')return ['appointment','cancel'].map(kind=>({event_id:kind,kind,payload:{id:'b',clinic_provider:'mysql'}}));assert.fail('must not ack');}};
  assert.equal((await new Synchronizer(repo,api,()=>{}).appointments()).failed,2);
 });
+
+
+test('clinic payment paging retries the same cursor and restarts after a complete scan',async()=>{
+ const cursors=[];let fail=true;
+ const repo={hasPaymentHistory:()=>true,paymentPage:async(cursor,limit)=>{
+  cursors.push(cursor);assert.equal(limit,250);
+  return {records:[{clinic_bill_no:1}],cursor:{year:'2026',bill:1},more:cursor.year==='0000'};
+ }};
+ const api={request:async(op,p)=>{assert.equal(op,'push');assert.ok(p.clinic_payments);if(fail){fail=false;throw Error('offline');}}};
+ const sync=new Synchronizer(repo,api,()=>{});
+ await assert.rejects(sync.payments(),/offline/);
+ assert.deepEqual(await sync.payments(),{more:true});assert.deepEqual(await sync.payments(),{more:false});
+ assert.deepEqual(cursors,[{year:'0000',bill:0},{year:'0000',bill:0},{year:'2026',bill:1}]);
+ assert.deepEqual(sync.paymentCursor,{year:'0000',bill:0});
+});

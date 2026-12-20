@@ -111,7 +111,7 @@ try {
         # Never copy its contents into tracked source directories.
         $localQueryDir=Join-Path $downloadDir 'private-queries'
         Expand-Archive -LiteralPath $ClinicSqlZip -DestinationPath $localQueryDir -Force
-        $allowed=@('README.txt','patients.sql','doctors.sql','register.sql','appointment.sql','payment.sql','followup.sql','last-booked-token.sql','setup-mapping-tables.sql','tokens.sql','appointmentStatuses.sql','cancel.sql')
+        $allowed=@('README.txt','patients.sql','doctors.sql','register.sql','appointment.sql','payment.sql','paymentHistory.sql','followup.sql','last-booked-token.sql','setup-mapping-tables.sql','tokens.sql','appointmentStatuses.sql','cancel.sql')
         foreach ($name in $allowed) {
             $f=Join-Path $localQueryDir $name
             if (Test-Path -LiteralPath $f -PathType Leaf) { Copy-Item -LiteralPath $f -Destination 'installer/stage/resources/sql-queries/' -Force }
@@ -133,3 +133,4 @@ try {
 } finally {
     Remove-Item -LiteralPath $downloadDir -Recurse -Force -ErrorAction SilentlyContinue
 }
+

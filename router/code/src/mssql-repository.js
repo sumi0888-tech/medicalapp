@@ -57,7 +57,7 @@ class SqlServerRepository {
     }
     loadQueries() {
         const queries=Object.create(null);
-        for (const name of PROCEDURES) {
+        for (const name of [...PROCEDURES,'paymentHistory']) {
             let sql;
             try {
                 sql=fs.readFileSync(path.join(this.queryDirectory,name+'.sql'),'utf8').replace(/^\uFEFF/,'');
@@ -115,7 +115,7 @@ class SqlServerRepository {
         this.mappingReady=true;
     }
     async execute(name, params={}) {
-        if(!this.mappingReady || !this.pool || !PROCEDURES.includes(name)) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        if(!this.mappingReady || !this.pool || !([...PROCEDURES,'paymentHistory'].includes(name))) throw invalid('SQL_MAPPING_NOT_APPROVED');
         const statement=this.queries ? this.queries[name] : this.config.procedures?.[name];
         if(!statement) {
             if(this.queries && name==='appointmentStatuses') return [];
@@ -192,6 +192,7 @@ class SqlServerRepository {
         });
     }
     async validateMasters() {
+        if(this.hasPaymentHistory())await this.paymentPage({year:'0000',bill:0},5);
         if(!this.pagedPatients())return this.masters();
         await this.doctorMasters();
         await this.patientPage(0,5);
@@ -211,8 +212,27 @@ class SqlServerRepository {
             return {id:identifier(a.id),status:a.status,...(a.clinic_appointment_id==null?{}:{clinic_appointment_id:clinicIdentifier(a.clinic_appointment_id),clinic_provider:this.clinicProvider})};
         });
     }
+    hasPaymentHistory(){return !!this.queries?.paymentHistory;}
+    async paymentPage(cursor={year:'0000',bill:0},limit=250){
+        if(!this.hasPaymentHistory())return {records:[],cursor,more:false};
+        if(!/^\d{4}$/.test(cursor.year)||integer(limit,1)>250)throw invalid('INVALID_SQL_PAYMENT_PAGE');
+        const rows=await this.execute('paymentHistory',{after_year:cursor.year,after_bill_no:integer(cursor.bill),page_size:limit});
+        if(rows.length>limit)throw invalid('SQL_PAYMENT_PAGE_TOO_LARGE');
+        const records=rows.map(r=>{
+            const year=identifier(r.financial_year),bill=integer(r.clinic_bill_no,1);
+            if(!/^\d{4}$/.test(year)||year<cursor.year||(year===cursor.year&&bill<=cursor.bill))throw invalid('SQL_PAYMENT_PAGE_ORDER_INVALID');
+            cursor={year,bill};
+            const amount=r.amount_paid_paise==null?null:Number(r.amount_paid_paise);
+            if(amount!==null&&!Number.isSafeInteger(amount))throw invalid('INVALID_SQL_PAYMENT_AMOUNT');
+            return {clinic_provider:'mssql',financial_year:year,clinic_bill_no:bill,clinic_patient_id:clinicIdentifier(r.clinic_patient_id),
+                amount_paid_paise:amount,payment_mode:optionalText(r.payment_mode,50),bill_status:optionalText(r.bill_status,50),
+                billed_at:optionalText(r.billed_at,19),web_booking_id:clinicIdentifier(r.web_booking_id),payment_id:optionalText(r.payment_id,100)};
+        });
+        return {records,cursor,more:records.length===limit};
+    }
     async close() { this.mappingReady=false; if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }
 }
 module.exports=SqlServerRepository;
+
 
 

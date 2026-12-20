@@ -60,3 +60,16 @@ clinic_provider. The old clinic_id is an alias retained for compatibility.
 For historical records, provider and clinic patient/doctor identity may need
 verification against the original local database. Do not guess or mass-change
 those fields. Only one live clinic database/router should feed this hosted queue.
+
+
+## Payment reconciliation (006)
+Apply 006-payment-details.sql once before deploying this version. The admin
+Payments page separates website gateway transactions and imported clinic bills.
+Website payments record payment_mode=Online and the exact nullable
+online_payment_mode from the verified gateway response. Clinic source modes
+are retained. No raw gateway payloads, credentials, card or UPI account details
+are stored. Enable signed payment.authorized, payment.failed, payment.captured
+and refund.processed webhook events for transaction refresh. This does not
+initiate refunds or change the existing appointment cancellation/refund policy.
+Older transactions retain known booking/order IDs; unknown metadata remains NULL.
+The SQL Server paymentHistory.sql query is optional and requires approval.

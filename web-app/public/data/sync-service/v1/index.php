@@ -1,5 +1,6 @@
 <?php
 require __DIR__.'/../../../../private/bootstrap.php';
+require_once __DIR__.'/../../../../private/models/ClinicPayment.php';
 device();$op=$_GET['op']??'';
 if($op==='pull'){
     respond(array_map(function($r){
@@ -136,6 +137,9 @@ if($op==='push'){
         foreach($v['patients']??[] as $p)syncPatientMaster($p);
         foreach($v['doctors']??[] as $d)syncDoctorMaster($d);
         foreach($v['appointments']??[] as $a)syncAppointmentStatus($a);
+        $bills=$v['clinic_payments']??[];
+        if(!is_array($bills)||count($bills)>250)throw new RuntimeException('Invalid clinic bill batch');
+        foreach($bills as $p)syncClinicPayment($p);
         foreach($v['tokens']??[] as $t){
             $source=syncClinicIdentifier($t['clinic_doctor_id']??null);
             $doctor=$source===null?one('SELECT id,internal_id FROM doctors WHERE id=?',[$t['doctor_id']]):one('SELECT id,internal_id FROM doctors WHERE clinic_doctor_id=?',[$source]);
@@ -156,3 +160,4 @@ if($op==='push'){
     respond(true);
 }
 fail('Unknown sync operation',404);
+

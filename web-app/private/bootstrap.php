@@ -78,16 +78,33 @@ function enqueue(string $kind,array $payload):void{
     q('INSERT INTO outbox(event_id,kind,payload) VALUES (?,?,?)',[id(),$kind,json_encode($payload,JSON_THROW_ON_ERROR)]);}
 function cleanPatient(array $p):array{return array_merge(json_decode($p['details'],true)?:[],['id'=>$p['id'],'name'=>$p['name'],'mobile'=>$p['mobile'],'registration'=>$p['registration']]);}
 function cleanDoctor(array $d):array{return array_merge(['off'=>[],'visible'=>true],json_decode($d['details'],true)?:[],['id'=>$d['id'],'name'=>$d['name'],'fee'=>$d['fee_paise']/100,'active'=>(bool)$d['active']]);}
-function cleanAppointment(array $a):array{return ['id'=>$a['id'],'patient'=>$a['patient_id'],'doctor'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount'=>$a['amount_paise']/100,'status'=>match($a['status']){'CONFIRMED'=>'Confirmed','COMPLETED'=>'Completed','CANCELLED'=>'Cancelled','CANCELLATION_REQUESTED'=>'Cancellation Requested','PAYMENT_PENDING'=>'Payment Pending',default=>'Pending Clinic Verification'},'payment'=>match($a['payment_status']){'PAID'=>'Paid','NOT_REQUIRED'=>'Not Required','REFUND_PENDING'=>'Refund Pending','REFUNDED'=>'Refunded',default=>'Pending'},'token'=>$a['token'],'clinicId'=>$a['clinic_id'],'paymentId'=>$a['payment_id'],'followupOf'=>$a['followup_of'],'sync'=>$a['clinic_id']?'Synced':'Pending','method'=>$a['amount_paise']?'Online':'Free follow-up','source'=>'Online','createdAt'=>$a['created_at']];}
+function cleanAppointment(array $a):array{return ['id'=>$a['id'],'patient'=>$a['patient_id'],'doctor'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount'=>$a['amount_paise']/100,'status'=>match($a['status']){'CONFIRMED'=>'Confirmed','COMPLETED'=>'Completed','CANCELLED'=>'Cancelled','CANCELLATION_REQUESTED'=>'Cancellation Requested','PAYMENT_PENDING'=>'Payment Pending',default=>'Pending Clinic Verification'},'payment'=>match($a['payment_status']){'PAID'=>'Paid','NOT_REQUIRED'=>'Not Required','REFUND_PENDING'=>'Refund Pending','REFUNDED'=>'Refunded',default=>'Pending'},'token'=>$a['token'],'clinicId'=>$a['clinic_id'],'paymentId'=>$a['payment_id'],'followupOf'=>$a['followup_of'],'sync'=>$a['clinic_id']?'Synced':'Pending','payment_mode'=>$a['payment_mode']??null,'online_payment_mode'=>$a['online_payment_mode']??null,'method'=>$a['amount_paise']?'Online':'Free follow-up','source'=>'Online','createdAt'=>$a['created_at']];}
 set_exception_handler(function(Throwable $e){error_log('Request failed: '.get_class($e));if(envv('APP_ENV')==='development' && envv('APP_DEBUG')==='1')error_log($e->getMessage().' at '.$e->getFile().':'.$e->getLine());respond('Unexpected server error',500);});
 function gateway(string $path,?array $payload=null):array{
  if(!envv('RAZORPAY_KEY_ID')||!envv('RAZORPAY_KEY_SECRET'))fail('Payment provider not configured',503);
  $c=curl_init('https://api.razorpay.com/v1/'.$path);curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_USERPWD=>envv('RAZORPAY_KEY_ID').':'.envv('RAZORPAY_KEY_SECRET'),CURLOPT_TIMEOUT=>20,CURLOPT_HTTPHEADER=>['Content-Type: application/json']]);if($payload!==null){curl_setopt($c,CURLOPT_POST,true);curl_setopt($c,CURLOPT_POSTFIELDS,json_encode($payload));}$raw=curl_exec($c);$status=curl_getinfo($c,CURLINFO_HTTP_CODE);curl_close($c);$r=json_decode((string)$raw,true);if($status<200||$status>=300||!is_array($r))throw new RuntimeException('Payment provider unavailable');return $r;
 }
+require_once __DIR__.'/models/PaymentTransaction.php';
 function recordCaptured(string $orderId,string $paymentId):array{
  $payment=gateway('payments/'.rawurlencode($paymentId));
- if(($payment['status']??'')!=='captured'||($payment['order_id']??'')!==$orderId||($payment['currency']??'')!=='INR')fail('Payment capture not confirmed',409);
- return tx(function()use($orderId,$paymentId,$payment){$o=one('SELECT * FROM payment_orders WHERE id=?',[$orderId]);if(!$o||$o['amount_paise']!=(int)$payment['amount'])throw new RuntimeException('Payment amount mismatch');$a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$o['appointment_id']]);if($a['payment_status']==='PAID'){if($a['payment_id']!==$paymentId)throw new RuntimeException('Conflicting payment');return $a;}if($a['status']!=='PAYMENT_PENDING'||$a['amount_paise']!=$o['amount_paise'])throw new RuntimeException('Invalid payment state');q("UPDATE appointments SET status='AWAITING_SYNC',payment_status='PAID',payment_id=? WHERE id=?",[$paymentId,$a['id']]);enqueue('appointment',['id'=>$a['id'],'patient_id'=>$a['patient_id'],'doctor_id'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount_paise'=>(int)$a['amount_paise'],'payment_id'=>$paymentId,'payment_method'=>(string)($payment['method']??''),'payment_recorded_date'=>date('Y-m-d')]);return one('SELECT * FROM appointments WHERE id=?',[$a['id']]);});
+ if(($payment['id']??null)!==$paymentId||($payment['status']??'')!=='captured'||($payment['order_id']??'')!==$orderId||($payment['currency']??'')!=='INR')fail('Payment capture not confirmed',409);
+ return tx(function()use($orderId,$paymentId,$payment){
+    $o=one('SELECT * FROM payment_orders WHERE id=? FOR UPDATE',[$orderId]);
+    if(!$o||$o['amount_paise']!=(int)$payment['amount'])throw new RuntimeException('Payment amount mismatch');
+    $a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$o['appointment_id']]);
+    if(!$a)throw new RuntimeException('Missing appointment');
+    $o['appointment_internal_id']=$a['internal_id']; // historical orders may predate numeric keys
+    $method=paymentText($payment['method']??null,32);
+    savePaymentTransaction($o,$payment);
+    if($a['payment_id']===$paymentId){
+        q("UPDATE appointments SET payment_mode='Online',online_payment_mode=COALESCE(online_payment_mode,?) WHERE id=?",[$method,$a['id']]);
+        return one('SELECT * FROM appointments WHERE id=?',[$a['id']]);
+    }
+    if($a['status']!=='PAYMENT_PENDING'||$a['amount_paise']!=$o['amount_paise']||$a['payment_id']!==null)throw new RuntimeException('Invalid payment state');
+    q("UPDATE appointments SET status='AWAITING_SYNC',payment_status='PAID',payment_id=?,payment_mode='Online',online_payment_mode=? WHERE id=?",[$paymentId,$method,$a['id']]);
+    enqueue('appointment',['id'=>$a['id'],'patient_id'=>$a['patient_id'],'doctor_id'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount_paise'=>(int)$a['amount_paise'],'payment_id'=>$paymentId,'payment_method'=>$method,'payment_mode'=>'Online','online_payment_mode'=>$method,'payment_recorded_date'=>date('Y-m-d')]);
+    return one('SELECT * FROM appointments WHERE id=?',[$a['id']]);
+ });
 }
 
 function totpStep(string $secret,string $code):?int{
@@ -109,4 +126,5 @@ function validateAdminCaptcha(string $response): bool {
 function bookingId(): string {
     return strtoupper(bin2hex(random_bytes(4)));
 }
+
 

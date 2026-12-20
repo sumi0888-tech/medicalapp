@@ -23,3 +23,10 @@ database provider. A future matching provider/clinic appointment acknowledgement
 can establish identity; SQL Server uses the stable RouterBookingMap key rather
 than the daily token as the appointment ID. Existing cancellation mapping is
 still optional on SQL Server.
+
+
+006: Adds nullable payment modes to appointments plus gateway transactions and
+independent clinic bill history. Back up, pause web writes and stop router, apply
+006 once after 005, deploy PHP, then restart. Fresh installs already include 006.
+Historical payment modes remain unknown except known web order/payment pairs;
+no historical method or gateway reference is inferred. Restore backup if DDL fails.

@@ -3,7 +3,7 @@ class Api{
  async request(op,payload){const u=new URL(this.url);u.searchParams.set('op',op);const r=await fetch(u,{method:payload===undefined?'GET':'POST',headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok||!j.success){const e=Error('Sync API '+op+' failed ('+r.status+')');e.code='SYNC_API_HTTP_'+r.status;throw e;}return j.data;}
 }
 class Synchronizer{
- constructor(repository,api,log){this.repository=repository;this.api=api;this.log=log;this.masterCursor=0;}
+ constructor(repository,api,log){this.repository=repository;this.api=api;this.log=log;this.masterCursor=0;this.paymentCursor={year:'0000',bill:0};}
  appointmentIdentity(result,request={}){
    const provider=this.repository.clinicProvider;
    if(!provider)return result; // compatibility for custom/test adapters
@@ -44,8 +44,16 @@ class Synchronizer{
      if(batch.length)await this.api.request('push',{[kind]:batch});
    }
  }
+ async payments(){
+   if(!this.repository.hasPaymentHistory?.())return {more:false};
+   const page=await this.repository.paymentPage(this.paymentCursor,250);
+   if(page.records.length)await this.api.request('push',{clinic_payments:page.records});
+   this.paymentCursor=page.more?page.cursor:{year:'0000',bill:0};
+   return {more:page.more};
+ }
  async heartbeat(){await this.api.request('heartbeat',{});}
 }
 module.exports={Api,Synchronizer};
+
 
 

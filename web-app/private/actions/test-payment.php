@@ -7,9 +7,10 @@ if(!$a)throw new RuntimeException('Not found');
 if($a['payment_status']==='PAID')return;
 if($a['status']!=='PAYMENT_PENDING')throw new RuntimeException('Invalid state');
 $payment='test_'.$aid;
-q("UPDATE appointments SET status='AWAITING_SYNC',payment_status='PAID',payment_id=? WHERE id=?",[$payment,$aid]);
+q("UPDATE appointments SET status='AWAITING_SYNC',payment_status='PAID',payment_id=?,payment_mode='Online' WHERE id=?",[$payment,$aid]);
 enqueue('appointment',['id'=>$aid,'patient_id'=>$pid,'doctor_id'=>$a['doctor_id'],'date'=>$a['visit_date'],'amount_paise'=>(int)$a['amount_paise'],'payment_id'=>$payment,'payment_method'=>'test','payment_recorded_date'=>date('Y-m-d')]);
 });
 respond(cleanAppointment(one('SELECT * FROM appointments WHERE id=?',[$aid])));
 }
+
 

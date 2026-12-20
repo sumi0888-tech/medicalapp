@@ -1,6 +1,6 @@
 {
   "name": "anuj-clinic-sync-router",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
@@ -55,4 +55,5 @@
     "compression": "store"
   }
 }
+
 

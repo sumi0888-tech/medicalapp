@@ -38,3 +38,17 @@ The connectivity check is independent of mapping approval.
 - Editable appointment batches now receive both web and clinic IDs. Resolve the local records with the clinic IDs, validate the relationship to the web references, and use a verified existing local mapping if an ID is absent; otherwise reject and retry. Never create a new doctor from a booking. Do not interpolate IDs into SQL text.
 - Existing stored procedures retain their signatures by default. After changing the appointment procedure to accept both additional nullable parameters, set `database.clinicIdentifiers=true` in the private config. Return explicit identifiers in the master result sets. Revalidate changed SQL files.
 - Before importing doctors to an existing website, explicitly link each existing web doctor to its clinic primary ID using the website migration instructions. This preserves appointments, configured fees and schedules. Use the stored source ID to translate running-token doctor references.
+
+
+## Optional clinic payment history (0.1.8)
+File mode only: paymentHistory.sql is an optional read-only batch, accepting
+after_year (four digits), after_bill_no (integer), page_size (max 250). Return
+financial_year, clinic_bill_no, clinic_patient_id, amount_paid_paise,
+payment_mode, bill_status, billed_at (local YYYY-MM-DD HH:mm:ss or NULL),
+web_booking_id and payment_id (nullable explicit local mapping). Order by
+financial_year then clinic_bill_no ascending. Each bill key must be unique.
+The router retries the same page on failure. It does not invent web bookings,
+map by name, or send gateway method guesses. Only a matching existing web
+booking/payment/registration from the same provider is linked. Unmapped bills
+remain independent clinic payment records. No payment history is read unless
+the private query is installed and the changed file mappings revalidated.

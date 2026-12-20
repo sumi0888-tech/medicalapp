@@ -55,9 +55,22 @@ function browser(area='patient'){let cookie='',csrf='';return async function web
  assert.equal((await legacySync.appointments()).failed,0);
  const [[sqlIdentity]]=await repo.pool.execute('SELECT clinic_appointment_id,clinic_provider,clinic_patient_id,clinic_doctor_id,token FROM medical_web.appointments WHERE id=?',[sqlBooking.id]);
  assert.deepEqual(sqlIdentity,{clinic_appointment_id:sqlBooking.id,clinic_provider:'mssql',clinic_patient_id:'901001',clinic_doctor_id:'901',token:1});
+ // Historical bills are independent; unknown methods stay NULL. A verified
+ // online method on a mapped booking survives a historical page replay.
+ await repo.pool.execute("UPDATE medical_web.appointments SET online_payment_mode='upi' WHERE id=?",[sqlBooking.id]);
+ const oldBill={clinic_provider:'mssql',financial_year:'2018',clinic_bill_no:100,clinic_patient_id:'901001',amount_paid_paise:45000,payment_mode:'Online',bill_status:'OK',billed_at:'2026-08-10 12:30:00'};
+ const mappedBill={...oldBill,financial_year:'2026',clinic_bill_no:101,web_booking_id:sqlBooking.id,payment_id:'test_'+sqlBooking.id};
+ await api.request('push',{clinic_payments:[oldBill,mappedBill]});
+ await api.request('push',{clinic_payments:[oldBill,{...mappedBill,online_payment_mode:null}]});
+ const [bills]=await repo.pool.query('SELECT financial_year,clinic_bill_no,payment_mode,online_payment_mode,appointment_internal_id FROM medical_web.clinic_payment_records ORDER BY clinic_bill_no');
+ assert.equal(bills.length,2);assert.equal(bills[0].online_payment_mode,null);assert.equal(bills[0].appointment_internal_id,null);assert.equal(bills[1].online_payment_mode,'upi');assert.ok(bills[1].appointment_internal_id);
+ const [[preserved]]=await repo.pool.execute('SELECT payment_mode,online_payment_mode FROM medical_web.appointments WHERE id=?',[sqlBooking.id]);
+ assert.deepEqual(preserved,{payment_mode:'Online',online_payment_mode:'upi'});
+
  await api.request('push',{appointments:[{clinic_appointment_id:sqlBooking.id,clinic_provider:'mssql',status:'COMPLETED'}]});
  assert.equal((await sqlWeb('state')).appointments.find(x=>x.id===sqlBooking.id).status,'Completed');
  console.log('PHP/MySQL round trip with MySQL adapter and mocked SQL Server mappings passed');
  }finally{await repo.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+
 
 

@@ -42,6 +42,8 @@ jobs:
           mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/maintenance/reconcile-example-doctors.sql
           test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments a JOIN doctors d ON d.internal_id=a.doctor_internal_id WHERE a.id='BOOK0002' AND a.payment_status='PAID' AND d.id='deepak' AND d.clinic_doctor_id='1' AND d.fee_paise=50000")" = 1
           test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM doctors WHERE id IN ('1','2')")" = 0
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/006-payment-details.sql
+          APP_ENV=development DB_DSN='mysql:host=127.0.0.1;dbname=medical_upgrade_test;charset=utf8mb4' DB_USER=root DB_PASSWORD=test-only-password php web-app/scripts/test-payment-transactions.php
       - run: npm install --omit=dev
         working-directory: router/code
       - run: npm test
@@ -75,3 +77,4 @@ jobs:
           name: patient-mobile-ui
           path: ${{ runner.temp }}/patient-ui
           if-no-files-found: ignore
+

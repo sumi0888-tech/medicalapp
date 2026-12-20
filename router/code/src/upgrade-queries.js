@@ -3,7 +3,7 @@
 // an already non-draft clinic mapping. Back up the originals.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 function fingerprint(sql){return crypto.createHash('sha256').update(sql.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')).digest('hex');}
-const names=['patients.sql','doctors.sql','register.sql','appointment.sql','cancel.sql','tokens.sql','appointmentStatuses.sql','payment.sql','followup.sql','last-booked-token.sql','setup-mapping-tables.sql'];
+const names=['patients.sql','doctors.sql','register.sql','appointment.sql','cancel.sql','tokens.sql','appointmentStatuses.sql','payment.sql','paymentHistory.sql','followup.sql','last-booked-token.sql','setup-mapping-tables.sql'];
 function upgradeQueries(source,target){
     fs.mkdirSync(target,{recursive:true});
     const backup=path.join(target,'draft-backup-'+Date.now());
@@ -30,3 +30,4 @@ if(require.main===module){
     catch{console.error('SQL query installation failed');process.exitCode=1;}
 }
 module.exports={upgradeQueries};
+
