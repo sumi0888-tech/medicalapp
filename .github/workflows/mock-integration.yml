@@ -25,6 +25,7 @@ jobs:
       - name: PHP syntax checks
         run: |
           find web-app -name '*.php' -print0 | xargs -0 -n1 php -l
+          php web-app/scripts/test-payment-reference.php
       - name: Prepare test schemas
         run: |
           mysql -h127.0.0.1 -uroot -ptest-only-password -e 'CREATE DATABASE medical_web; CREATE DATABASE clinic_mock_db;'
@@ -60,6 +61,17 @@ jobs:
           sleep 2
           node router/code/tests/integration.cjs
           node web-app/scripts/test-pages.cjs
+          npm install --prefix "$RUNNER_TEMP/portal-ui" --no-audit --no-fund playwright
+          NODE_PATH="$RUNNER_TEMP/portal-ui/node_modules" UI_ARTIFACT_DIR="$RUNNER_TEMP/patient-ui" node web-app/scripts/test-mobile-ui.cjs
+          if command -v pdfinfo >/dev/null; then test "$(pdfinfo "$RUNNER_TEMP/patient-ui/receipt-download.pdf" | awk '/^Pages:/ {print $2}')" = 1; test "$(pdfinfo "$RUNNER_TEMP/patient-ui/receipt-print.pdf" | awk '/^Pages:/ {print $2}')" = 1; fi
           curl --fail --silent http://127.0.0.1:8080/ | grep -q "Anuj Nursing Home"
           curl --fail --silent http://127.0.0.1:8080/patient/login.php | grep -q "Registration number"
           curl --fail --silent http://127.0.0.1:8080/admin/login.php | grep -q "Administration login"
+
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: patient-mobile-ui
+          path: ${{ runner.temp }}/patient-ui
+          if-no-files-found: ignore

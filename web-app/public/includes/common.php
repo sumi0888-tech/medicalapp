@@ -23,3 +23,20 @@ function flash(): void {
     if (isset($_SESSION['flash'])) { echo '<p class="notice" role="alert">'.e($_SESSION['flash']).'</p>'; unset($_SESSION['flash']); }
 }
 function status($a): string { return cleanAppointment($a)['status']; }
+
+function portalDate(string $date): string {
+    $value=DateTimeImmutable::createFromFormat('!Y-m-d',$date);
+    return $value?$value->format('D, d M Y'):$date;
+}
+function portalQueueTime(string $utc): string {
+    try {return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M, h:i A');}
+    catch(Throwable $e){return $utc;}
+}
+function portalStatusTone(string $status): string {
+    return match($status){
+        'CONFIRMED','PAID','COMPLETED','NOT_REQUIRED'=>'success',
+        'PAYMENT_PENDING','AWAITING_SYNC','REFUND_PENDING','CANCELLATION_REQUESTED'=>'warning',
+        'CANCELLED','REFUNDED'=>'danger',
+        default=>'info'
+    };
+}
