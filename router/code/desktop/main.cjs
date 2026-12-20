@@ -62,7 +62,7 @@ async function approveMappings(current){
     const repo=createRepository(cfg);
     try{
         await repo.test();
-        await repo.masters();
+        await repo.validateMasters();
         const fingerprint=repo.queryFingerprint();
         if(fingerprint)cfg.database.queryFingerprint=fingerprint;
         saveConfig(cfg);

@@ -13,7 +13,7 @@ function localServer(host,machine=os.hostname()){
     // The helper independently forces lpc:<local machine name>.
     return 'localhost';
 }
-function invokeHelper(payload,{platform=process.platform,launch=spawn,executable=helperPath(),timeout=45000}={}){
+function invokeHelper(payload,{platform=process.platform,launch=spawn,executable=helperPath(),timeout=90000}={}){
     if(platform!=='win32')return Promise.reject(invalid('SQL_LEGACY_WINDOWS_ONLY'));
     return new Promise((resolve,reject)=>{
         let child,done=false,timer,total=0;const chunks=[];

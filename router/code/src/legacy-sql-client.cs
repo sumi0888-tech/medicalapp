@@ -82,7 +82,7 @@ internal static class LegacySqlClient
                     using (var command = connection.CreateCommand())
                     {
                         command.CommandText = statement;
-                        command.CommandTimeout = 20;
+                        command.CommandTimeout = 60;
                         command.CommandType = mode == "procedure" ? CommandType.StoredProcedure : CommandType.Text;
                         var parameters = request["params"] as Dictionary<string,object>;
                         if (parameters == null) throw new ArgumentException();

@@ -25,3 +25,14 @@ test('large master synchronization is split into bounded batches',async()=>{
     await sync.masters();assert.deepEqual(batches[0],{doctors:[{id:'d'}]});
     assert.equal(batches.flatMap(p=>p.patients||[]).length,620);
 });
+test('paged masters yield after each page and retry failed pages without advancing',async()=>{
+ const calls=[];let fail=true;
+ const repo={pagedPatients:()=>true,doctorMasters:async()=>[{id:'d'}],patientPage:async(cursor,limit)=>{calls.push(['page',cursor,limit]);return {patients:[{id:'p'+cursor}],cursor:cursor+250,more:cursor===0};}};
+ const api={request:async(op,p)=>{if(p.patients&&fail){fail=false;throw Error('offline');}calls.push(['push',p]);}};
+ const sync=new Synchronizer(repo,api,()=>{});
+ await assert.rejects(sync.masters(),/offline/);
+ assert.equal(sync.masterCursor,0);
+ assert.deepEqual(await sync.masters(),{more:true});assert.equal(sync.masterCursor,250);
+ assert.deepEqual(await sync.masters(),{more:false});assert.equal(sync.masterCursor,0);
+ assert.deepEqual(calls.filter(c=>c[0]==='page'),[['page',0,250],['page',0,250],['page',250,250]]);
+});

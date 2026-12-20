@@ -22,9 +22,9 @@ async function run(){
     while(!stopped){
         for(const k of Object.keys(intervals)){
             if(stopped||!['appointments','tokens','masters','heartbeat'].includes(k)||Date.now()<(next[k]||0))continue;
-            activeOperation=k;publish();
+            activeOperation=k;publish();let hasMore=false;
             try{
-                const result=await sync[k]();
+                const result=await sync[k]();hasMore=result?.more===true;
                 if(result?.failed>0){
                     streams[k]={ok:false,last:new Date().toISOString(),code:'EVENTS_PENDING_RETRY'};
                     log('error','Some events retained for retry',k);
@@ -37,7 +37,7 @@ async function run(){
                 log('error','Sync failed; will retry ('+code+')',k);
             }
             activeOperation=null;publish();
-            next[k]=Date.now()+Math.max(5,Number(intervals[k])||60)*1000;
+            next[k]=Date.now()+(hasMore&&k==='masters'?1000:Math.max(5,Number(intervals[k])||60)*1000);
         }
         publish();await new Promise(r=>setTimeout(r,1000));
     }
@@ -51,3 +51,4 @@ run().catch(async e=>{
     phase='failed';activeOperation=null;publish();process.exitCode=1;
     if(repository)try{await repository.close();}catch{/* no raw driver error */}
 });
+

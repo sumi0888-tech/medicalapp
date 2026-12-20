@@ -160,14 +160,46 @@ class SqlServerRepository {
         const rows=await this.execute('cancel',{web_booking_id:p.id});
         if(Number(rows[0]?.accepted)!==1) throw invalid('CANCELLATION_NOT_ACCEPTED');
     }
-    async masters() {
-        const patients=(await this.execute('patients')).map(p=>({id:identifier(p.id),registration:identifier(p.registration),clinic_patient_id:clinicIdentifier(p.clinic_patient_id??p.registration),mobile:identifier(p.mobile),name:identifier(p.name),details:details(p.details)}));
-        const doctors=(await this.execute('doctors')).map(d=>{
+    pagedPatients() { return !!this.queries && /ROUTER_PAGED_PATIENTS_V1/.test(this.queries.patients); }
+    patientRow(p) {
+        return {id:identifier(p.id),registration:identifier(p.registration),clinic_patient_id:clinicIdentifier(p.clinic_patient_id??p.registration),mobile:identifier(p.mobile),name:identifier(p.name),details:details(p.details)};
+    }
+    async patientPage(after=0,limit=250,webPatientId=null) {
+        if(!this.pagedPatients())throw invalid('SQL_PATIENT_PAGING_NOT_CONFIGURED');
+        after=integer(after);limit=integer(limit,1);
+        if(limit>500)throw invalid('INVALID_SQL_PAGE_SIZE');
+        const rows=await this.execute('patients',{after_registration:after,page_size:limit,web_patient_id:webPatientId});
+        if(rows.length>limit)throw invalid('SQL_PATIENT_PAGE_TOO_LARGE');
+        const patients=rows.map(p=>this.patientRow(p));
+        let cursor=after;
+        for(const p of patients){
+            const next=integer(p.registration,1);
+            if(next<=cursor)throw invalid('SQL_PATIENT_PAGE_ORDER_INVALID');
+            cursor=next;
+        }
+        return {patients,cursor,more:patients.length===limit};
+    }
+    async registeredPatient(id) {
+        if(!this.pagedPatients())return (await this.masters()).patients.filter(p=>p.id===String(id));
+        return (await this.patientPage(0,2,String(id))).patients.filter(p=>p.id===String(id));
+    }
+    async doctorMasters() {
+        return (await this.execute('doctors')).map(d=>{
             const sourceId=clinicIdentifier(d.clinic_doctor_id);
             if((this.queries||this.config.clinicIdentifiers===true)&&sourceId===null)throw invalid('SQL_CLINIC_DOCTOR_ID_MISSING');
             return {id:identifier(d.id),clinic_doctor_id:sourceId,name:identifier(d.name),fee_paise:integer(d.fee_paise),active:integer(Number(d.active),0)===1?1:0,details:details(d.details)};
         });
-        return {patients,doctors};
+    }
+    async validateMasters() {
+        if(!this.pagedPatients())return this.masters();
+        await this.doctorMasters();
+        await this.patientPage(0,5);
+    }
+    async masters() {
+        // Older approved files/procedures remain supported. Paged files are
+        // streamed by the synchronizer, not read into one huge result.
+        if(this.pagedPatients())throw invalid('SQL_PATIENT_PAGING_REQUIRED');
+        return {patients:(await this.execute('patients')).map(p=>this.patientRow(p)),doctors:await this.doctorMasters()};
     }
     async tokens() {
         return (await this.execute('tokens')).map(t=>({doctor_id:identifier(t.doctor_id),...(t.clinic_doctor_id==null?{}:{clinic_doctor_id:clinicIdentifier(t.clinic_doctor_id)}),visit_date:asDate(t.visit_date),token:t.token===null?null:integer(t.token,1)}));

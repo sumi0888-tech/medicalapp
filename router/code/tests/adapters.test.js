@@ -133,3 +133,19 @@ test('SQL next-token feed explicitly clears idle queues and rejects missing valu
     const {driver:badDriver}=fakeDriver(1,0);const bad=new SqlServerRepository(sqlConfig,badDriver);
     try{await bad.test();await assert.rejects(bad.tokens(),/INVALID_SQL_NUMBER/);}finally{await bad.close();}
 });
+test('paged mapping validation samples five patients and targeted registration lookup uses two',async()=>{
+ const repo=new SqlServerRepository({});
+ repo.queries={patients:'-- ROUTER_PAGED_PATIENTS_V1'};
+ const calls=[];
+ repo.execute=async(name,params)=>{
+   calls.push([name,params]);
+   if(name==='doctors')return [{id:'d',clinic_doctor_id:'1',name:'Doctor',fee_paise:100,active:1,details:'{}'}];
+   return [{id:params.web_patient_id||'p',registration:'101',clinic_patient_id:'101',mobile:'9000000000',name:'Test',details:'{}'}];
+ };
+ await repo.validateMasters();
+ assert.equal(calls[1][1].page_size,5);
+ assert.equal((await repo.registeredPatient('web-id'))[0].id,'web-id');
+ assert.equal(calls[2][1].page_size,2);
+ assert.equal(calls[2][1].web_patient_id,'web-id');
+ await assert.rejects(repo.patientPage(101,5),/SQL_PATIENT_PAGE_ORDER_INVALID/);
+});
