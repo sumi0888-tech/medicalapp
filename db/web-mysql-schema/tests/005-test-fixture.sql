@@ -1,6 +1,6 @@
 -- Synthetic pre-005 test data; never run against production.
 INSERT INTO patients(id,registration,clinic_patient_id,mobile,name,details) VALUES ('legacy-p','123','123','9000000000','Test Patient','{}');
-INSERT INTO doctors(id,clinic_doctor_id,name,fee_paise,details) VALUES ('legacy-d','2','Test Doctor',50000,'{}');
+INSERT INTO doctors(id,clinic_doctor_id,name,fee_paise,details) VALUES ('legacy-d','900','Test Doctor',50000,'{}');
 INSERT INTO appointments(id,patient_id,doctor_id,visit_date,amount_paise,status,payment_status,clinic_id,token,payment_id) VALUES ('BOOK0001','legacy-p','legacy-d','2026-12-20',50000,'CONFIRMED','PAID','7',1,'test-payment');
 INSERT INTO payment_orders(id,appointment_id,amount_paise) VALUES ('test-order','BOOK0001',50000);
 INSERT INTO running_tokens(doctor_id,visit_date,token) VALUES ('legacy-d','2026-12-20',1);
