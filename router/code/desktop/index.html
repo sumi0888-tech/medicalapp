@@ -56,7 +56,7 @@
       <div class="field-grid">
         <label>Mapping mode<select name="queryMode"><option value="files">Editable SQL files</option><option value="procedures">Stored procedures (existing configuration)</option></select></label>
         <label class="check" id="certificate-field"><input type="checkbox" name="trustLocalCertificate"><span>Trust local test SQL certificate (development only)</span></label>
-        <p class="full muted" id="mapping-status">Save the connection first. SQL synchronization is blocked until approved queries are validated.</p>
+        <p class="full muted" id="mapping-status">Confirm the test-database mapping check, then save to validate both connections and mappings together.</p>
         <label class="full check"><input type="checkbox" id="mapping-confirm"><span>The DBA has tested and approved the read and write SQL mappings on a test database.</span></label>
         <div class="full actions"><button type="button" class="btn secondary" id="open-queries">Open SQL query folder</button><button type="button" class="btn secondary" id="validate-mapping">Validate approved mappings</button></div>
         <p class="full action-message" id="mapping-message" role="status"></p>

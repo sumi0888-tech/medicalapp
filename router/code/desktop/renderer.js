@@ -79,7 +79,7 @@ form.addEventListener('submit',async e=>{
     say('message','Testing connections…','info');
     const v=Object.fromEntries(new FormData(form));
     try{
-        const result=await window.router.save({queryMode:v.queryMode,trustLocalCertificate:form.elements.trustLocalCertificate.checked,provider:v.provider,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
+        const result=await window.router.save({mappingConfirmed:$('mapping-confirm').checked,queryMode:v.queryMode,trustLocalCertificate:form.elements.trustLocalCertificate.checked,provider:v.provider,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
         mappingStatus(result.schemaApproved);
         say('message',result.provider!=='mysql'&&!result.schemaApproved?'Connections verified and saved. Validate the SQL mappings before starting the service.':'Connections verified. Settings saved. Restart the service to apply.','success');
         form.elements.password.value='';form.elements.apiKey.value='';await refresh();

@@ -49,14 +49,12 @@ ipcMain.handle('router:save',async(_,c)=>withSetup(async()=>{
     const cfg=composeConfig(c,parse('config.json'));
     await testConnectivity(cfg,createRepository(cfg),new Api(cfg));
     saveConfig(cfg);
-    return {schemaApproved:cfg.database.schemaApproved===true,provider:cfg.provider};
+    // An explicitly confirmed, already tested mapping can be validated in this same save.
+    const approved=cfg.provider!=='mysql'&&c.mappingConfirmed===true?await approveMappings(cfg):cfg.database.schemaApproved===true;
+    return {schemaApproved:approved,provider:cfg.provider};
 }));
-ipcMain.handle('router:validate-mapping',async(_,confirmed)=>withSetup(async()=>{
-    if(confirmed!==true)throw Error('DBA review of the SQL mappings is required.');
-    await ensureStopped();
-    const current=validate(parse('config.json'));
+async function approveMappings(current){
     if(current.provider==='mysql')throw Error('Mapping validation is only for SQL Server.');
-    // Fail closed on revalidation: stale approval is not retained.
     const unapproved={...current,database:{...current.database,schemaApproved:false}};
     delete unapproved.database.queryFingerprint;
     saveConfig(unapproved);
@@ -64,13 +62,17 @@ ipcMain.handle('router:validate-mapping',async(_,confirmed)=>withSetup(async()=>
     const repo=createRepository(cfg);
     try{
         await repo.test();
-        // Validate read result shape locally. No writes to the clinic or API.
         await repo.masters();
         const fingerprint=repo.queryFingerprint();
         if(fingerprint)cfg.database.queryFingerprint=fingerprint;
         saveConfig(cfg);
         return true;
     }finally{await repo.close();}
+}
+ipcMain.handle('router:validate-mapping',async(_,confirmed)=>withSetup(async()=>{
+    if(confirmed!==true)throw Error('DBA review of the SQL mappings is required.');
+    await ensureStopped();
+    return approveMappings(validate(parse('config.json')));
 }));
 ipcMain.handle('router:open-queries',async()=>{
     const folder=path.join(dir,'sql-queries');

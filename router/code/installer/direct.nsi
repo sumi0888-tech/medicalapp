@@ -34,6 +34,12 @@ Section "Install"
  SetOverwrite off
  File /r "stage\resources\sql-queries\*"
  SetOverwrite on
+ ; Upgrade only old marked draft placeholders from a completed local pack.
+ nsExec::ExecToStack '"$INSTDIR\resources\runtime\node.exe" "$INSTDIR\resources\app\src\upgrade-queries.js" "$INSTDIR\resources\sql-queries" "$APPDATA\AnujClinicRouter\sql-queries"'
+ Pop $0
+ Pop $1
+ StrCmp $0 "0" +2
+ Abort "Unable to update SQL query files."
  SetOutPath "$INSTDIR"
 
  nsExec::ExecToStack '"$INSTDIR\resources\runtime\AnujClinicSyncRouter.exe" install'
