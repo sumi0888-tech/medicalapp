@@ -46,6 +46,7 @@ jobs:
           APP_ENV=development DB_DSN='mysql:host=127.0.0.1;dbname=medical_upgrade_test;charset=utf8mb4' DB_USER=root DB_PASSWORD=test-only-password php web-app/scripts/test-payment-transactions.php
           mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/007-clinic-appointments-qr.sql
           test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM patients WHERE qr_key IS NOT NULL")" = 0
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/008-persistent-qr-login.sql
       - run: npm install --omit=dev
         working-directory: router/code
       - run: npm test
@@ -79,5 +80,6 @@ jobs:
           name: patient-mobile-ui
           path: ${{ runner.temp }}/patient-ui
           if-no-files-found: ignore
+
 
 

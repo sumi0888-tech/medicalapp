@@ -88,15 +88,26 @@ function browser(area='patient'){let cookie='',csrf='';return async function web
  let qrCookie=landing.headers.get('set-cookie').split(';')[0];
  const html=await landing.text(),csrfToken=html.match(/name="_csrf" value="([^"]+)"/)[1];
  const scan=await fetch(root+'/patient/scan-appointment.php',{method:'POST',headers:{Cookie:qrCookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:csrfToken,qr:token}),redirect:'manual'});
- assert.equal(scan.status,303);qrCookie=scan.headers.get('set-cookie').split(';')[0];
- const view=await fetch(root+'/patient/scan-appointment.php?view=1',{headers:{Cookie:qrCookie}});
+ assert.equal(scan.status,303);assert.match(scan.headers.get('location'),/appointments.php$/);
+ const persistent=scan.headers.getSetCookie().find(c=>c.startsWith('clinic_qr_session=')&&!c.startsWith('clinic_qr_session=deleted')).split(';')[0];
+ // No PHP session cookie: the browser credential alone restores full login.
+ const view=await fetch(root+'/patient/appointments.php',{headers:{Cookie:persistent},redirect:'manual'});
  assert.equal(view.status,200);assert.match(await view.text(),/Synthetic SQL Doctor/);
- const denied=await fetch(root+'/patient/appointments.php',{headers:{Cookie:qrCookie},redirect:'manual'});
- assert.equal(denied.status,302,'QR session must not grant full patient login');
+ const state=await fetch(root+'/api/v1/index.php?area=patient&op=state',{headers:{Cookie:persistent}});
+ const data=(await state.json()).data;assert.ok(data.appointments.some(x=>x.id===sqlBooking.id));
+ const session=state.headers.getSetCookie().find(c=>c.startsWith('PHPSESSID=')).split(';')[0];
+ const logout=await fetch(root+'/api/v1/index.php?area=patient&op=logout',{method:'POST',headers:{Cookie:persistent+'; '+session,'X-CSRF-Token':data.csrf,'Content-Type':'application/json'},body:'{}'});
+ assert.equal(logout.status,200);
+ assert.equal((await fetch(root+'/patient/appointments.php',{headers:{Cookie:persistent},redirect:'manual'})).status,302);
+ const landing2=await fetch(root+'/patient/scan-appointment.php');const html2=await landing2.text();
+ const scan2=await fetch(root+'/patient/scan-appointment.php',{method:'POST',headers:{Cookie:landing2.headers.get('set-cookie').split(';')[0],'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:html2.match(/name="_csrf" value="([^"]+)"/)[1],qr:token}),redirect:'manual'});
+ assert.equal(scan2.status,303);
+ const persistent2=scan2.headers.getSetCookie().find(c=>c.startsWith('clinic_qr_session=')).split(';')[0];
  await api.request('issue-patient-qr',{...qrRequest,qr_key:'b'.repeat(64)});
- assert.equal((await fetch(root+'/patient/scan-appointment.php?view=1',{headers:{Cookie:qrCookie}})).status,401,'rotated QR revokes old session');
+ assert.equal((await fetch(root+'/patient/appointments.php',{headers:{Cookie:persistent2},redirect:'manual'})).status,302,'rotated QR revokes old session');
  console.log('PHP/MySQL round trip with MySQL adapter and mocked SQL Server mappings passed');
  }finally{await repo.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+
 
 
 

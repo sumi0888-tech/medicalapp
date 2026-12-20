@@ -54,15 +54,15 @@ remain independent clinic payment records. No payment history is read unless
 the private query is installed and the changed file mappings revalidated.
 
 
-## Optional clinic appointment history and QR (0.1.9)
-Editable file mode only. clinicAppointmentHistory accepts a comma-delimited
-list of validated numeric registration IDs, returns clinic_appointment_id,
-clinic_patient_id, clinic_doctor_id, visit_date, token and nullable web_booking_id.
-qrPending accepts after_registration and returns up to 100 unique pending
-patient-master records in ascending numeric registration order. qrMark accepts
-registration, mobile, qr_path and returns accepted=1 only after durable update.
-qrProgress returns total and completed. Install all four files and run the
-DBA-approved clinic QR column migration before validating changed mappings.
-The worker generates 10 images per turn from a batch of 100, keeping other
-sync services responsive. Only after patient/history acknowledgment and web
-QR key acceptance and successful local PNG write is the clinic flag updated.
+## Optional clinic appointment history and QR (0.1.10)
+Editable file mode. clinicAppointmentHistory accepts a comma-delimited list
+of validated numeric registration IDs. qrPending and qrKeyPending accept
+after_registration and return up to 100 ordered unique patient records.
+qrMark accepts registration, mobile, qr_path and qr_key (SHA-256 digest).
+qrKeyAck accepts registration and qr_key. Both return accepted=1 on commit.
+qrProgress returns total, completed, key_total and key_synced.
+Install all six queries and run setup-qr.sql on the clinic test copy before
+validating mappings. The worker starts paused, with a configurable 1–100
+test attempt limit. It generates at most 10 PNG images per turn, writes the
+local DB flags and path, then syncs the key immediately. Failed key syncs
+retry independently, including while image generation is paused.

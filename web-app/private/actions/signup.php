@@ -14,9 +14,11 @@ tx(function()use($challenge,$pid,$o,$name,$details){if(q('UPDATE otp_challenges 
 q('INSERT INTO patients(id,mobile,name,details) VALUES (?,?,?,?)',[$pid,$o['mobile'],$name,json_encode($details)]);
 enqueue('registration',['id'=>$pid,'mobile'=>$o['mobile'],'name'=>$name,'details'=>$details]);
 });
-session_regenerate_id(true);
+qrEndSession();
+ session_regenerate_id(true);
 $_SESSION['patient']=$pid;
 $_SESSION['mobile']=$o['mobile'];
 unset($_SESSION['otp'],$_SESSION['registration_draft']);
 respond(['id'=>$pid]);
 }
+

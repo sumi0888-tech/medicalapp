@@ -85,9 +85,13 @@ The router acknowledges each patient's imported history before requesting QR
 activation. QR codes are generated on the Windows router, not the website.
 They contain a random 256-bit credential in a URL fragment; the web
 patients.qr_key column stores only its SHA-256 digest. Scanning creates a
-15-minute read-only appointment-list session (no OTP and no normal portal
-login); payment, booking, cancellation, profile and receipt routes require
-normal login. A copy of the QR grants the same read-only access: protect printed
+full patient login without OTP, redirecting to the existing appointments.php.
+Apply migration 008 before deployment. A separate persistent browser credential
+is stored as a digest; there is no application idle timeout for QR login. Its
+365-day browser cookie is renewed on use and sign-out removes the session.
+Regenerating a QR invalidates previous QR-authenticated browser sessions.
+A copy of the QR grants full patient account access: protect printed
 QRs and files, and revoke a lost QR by clearing qr_key and resetting the local
 QR flag for that patient before regeneration. No plaintext token/phone or
 registration is included in the URL query. Use HTTPS; never log QR content.
+

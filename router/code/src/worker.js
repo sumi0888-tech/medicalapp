@@ -2,10 +2,11 @@ const fs=require('node:fs'),path=require('node:path'),{dir,load,createRepository
 fs.mkdirSync(dir,{recursive:true});const logFile=path.join(dir,'router.log');
 function log(level,message,operation=''){try{if(fs.existsSync(logFile)&&fs.statSync(logFile).size>2e6){fs.rmSync(logFile+'.1',{force:true});fs.renameSync(logFile,logFile+'.1');}fs.appendFileSync(logFile,JSON.stringify({time:new Date().toISOString(),level,message,operation})+'\n');}catch{}}
 let stage='LOAD_CONFIG', repository, provider, phase='starting', activeOperation=null;
+const qrControl=require('./qr-control');
 const streams={};let qrProgress=null;
 function publish(){
     try{
-        fs.writeFileSync(path.join(dir,'status.tmp'),JSON.stringify({provider,phase,activeOperation,updated:new Date().toISOString(),streams,qrProgress}));
+        fs.writeFileSync(path.join(dir,'status.tmp'),JSON.stringify({provider,phase,activeOperation,updated:new Date().toISOString(),streams,qrProgress,qrControl:qrControl.command(dir),qrTestUsed:qrControl.progress(dir)}));
         fs.renameSync(path.join(dir,'status.tmp'),path.join(dir,'status.json'));
     }catch{/* temporary status-file lock must not stop sync */}
 }
@@ -18,13 +19,16 @@ async function run(){
     console.log('Clinic router started; local database connection verified. Press Ctrl+C to stop.');
     log('info','Router started; local database connection verified');
     let stopped=false;process.on('SIGTERM',()=>{stopped=true});process.on('SIGINT',()=>{stopped=true});
-    const intervals={appointments:15,tokens:10,masters:300,heartbeat:60,...(repo.hasPaymentHistory?.()?{payments:3600}:{}),...(repo.hasQR?.()?{qr:60}:{}),...c.intervals};const next={};
+    const intervals={appointments:15,tokens:10,masters:300,heartbeat:60,...(repo.hasPaymentHistory?.()?{payments:3600}:{}),...(repo.hasQR?.()?{qr:5,qrKeys:15}:{}),...c.intervals};const next={};
     while(!stopped){
         for(const k of Object.keys(intervals)){
-            if(stopped||!['appointments','tokens','masters','heartbeat','payments','qr'].includes(k)||Date.now()<(next[k]||0))continue;
+            if(stopped||!['appointments','tokens','masters','heartbeat','payments','qr','qrKeys'].includes(k)||Date.now()<(next[k]||0))continue;
             activeOperation=k;publish();let hasMore=false;
             try{
-                const result=k==='qr'?await sync.qr(c.qrDirectory||'C:\\Project\\Data\\QR',c.apiUrl):await sync[k]();if(k==='qr'&&result?.progress)qrProgress=result.progress;hasMore=result?.more===true;
+                let result;
+                if(k==='qr'){const cmd=qrControl.command(dir);const allowed=cmd.mode==='run'||(cmd.mode==='test'&&qrControl.progress(dir,cmd)<cmd.limit);result=allowed?await sync.qr(c.qrDirectory||'C:\\Project\\Data\\QR',c.apiUrl,undefined,()=>qrControl.reserve(dir,cmd.id)):{progress:qrProgress??await repo.qrProgress()};}
+                else result=await sync[k]();
+                if(['qr','qrKeys'].includes(k)&&result?.progress)qrProgress=result.progress;hasMore=result?.more===true;
                 if(result?.failed>0){
                     streams[k]={ok:false,last:new Date().toISOString(),code:'EVENTS_PENDING_RETRY'};
                     log('error','Some events retained for retry',k);
@@ -37,7 +41,7 @@ async function run(){
                 log('error','Sync failed; will retry ('+code+')',k);
             }
             activeOperation=null;publish();
-            next[k]=Date.now()+(hasMore&&['masters','payments','qr'].includes(k)?1000:Math.max(5,Number(intervals[k])||60)*1000);
+            next[k]=Date.now()+(hasMore&&['masters','payments','qr','qrKeys'].includes(k)?1000:Math.max(5,Number(intervals[k])||60)*1000);
         }
         publish();await new Promise(r=>setTimeout(r,1000));
     }
@@ -51,6 +55,7 @@ run().catch(async e=>{
     phase='failed';activeOperation=null;publish();process.exitCode=1;
     if(repository)try{await repository.close();}catch{/* no raw driver error */}
 });
+
 
 
 

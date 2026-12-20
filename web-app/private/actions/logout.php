@@ -1,5 +1,6 @@
 <?php
-if($op==='logout'){session_unset();
+if($op==='logout'){qrEndSession();session_unset();
 session_destroy();
 respond(true);
 }
+

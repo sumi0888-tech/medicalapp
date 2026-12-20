@@ -1,6 +1,7 @@
 <?php
 require __DIR__.'/../includes/common.php';
 $patient=signedInPatient();
+header('Cache-Control: no-store');
 $prefix='../';
 $title='My appointments';
 $area='patient';
@@ -16,4 +17,5 @@ include __DIR__.'/../../private/views/sidebar.php';
 <?php foreach($clinicAppointments as $a): ?><article class="appointment-list-item"><div class="portal-card-heading"><span class="portal-label">Clinic appointment</span></div><h3><?= e($a['doctor_name']) ?></h3><p><?= e(portalDate($a['visit_date'])) ?></p><div class="appointment-list-meta"><div><span>Token</span><strong><?= e($a['token']) ?></strong></div><div><span>Payment details</span><small>Not linked to a web payment</small></div></div></article><?php endforeach; ?>
 </div></section>
 <?php endif; include __DIR__.'/../../private/views/workspace-end.php'; ?>
+
 

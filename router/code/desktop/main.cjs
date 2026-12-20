@@ -1,13 +1,15 @@
 const {app,BrowserWindow,ipcMain,shell}=require('electron'),fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process'),{promisify}=require('node:util'),{dir,validate,createRepository}=require('../src/config');
 const {controller}=require('../src/service-control'),{dashboardHealth}=require('../src/dashboard-health');
 const control=controller(promisify(execFile));
+const qrControl=require('../src/qr-control');
+ipcMain.handle('router:qr-control',(_,mode,limit)=>qrControl.setCommand(dir,mode,limit));
 const safeRead=(file,fallback)=>{try{return fs.readFileSync(path.join(dir,file),'utf8')}catch{return fallback}};
 function parse(file){try{const v=JSON.parse(safeRead(file,'{}').replace(/^\uFEFF/,''));return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
 function make(){const w=new BrowserWindow({width:1200,height:850,minWidth:860,minHeight:640,backgroundColor:'#f4f7fa',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});w.loadFile(path.join(__dirname,'index.html'));w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());}
 ipcMain.handle('router:status',async()=>{
     const windows=await control.query(),status=parse('status.json'),config=parse('config.json');
     const configured=!!(config.apiUrl&&config.apiKey&&config.database?.host&&config.database?.database&&config.database?.user);
-    return {windows,status,health:dashboardHealth(windows,status,configured,config.intervals),provider:config.provider||'',configured,logs:safeRead('router.log','').split('\n').slice(-100).join('\n')};
+    return {windows,status,qrControl:qrControl.command(dir),qrTestUsed:qrControl.progress(dir),health:dashboardHealth(windows,status,configured,config.intervals),provider:config.provider||'',configured,logs:safeRead('router.log','').split('\n').slice(-100).join('\n')};
 });
 const {composeConfig,testConnectivity}=require('../src/setup');
 const {Api}=require('../src/sync');
@@ -80,6 +82,7 @@ ipcMain.handle('router:open-queries',async()=>{
     const error=await shell.openPath(folder);if(error)throw Error('Could not open SQL query folder.');
 });
 app.whenReady().then(make);app.on('window-all-closed',()=>app.quit());
+
 
 
 

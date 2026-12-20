@@ -51,7 +51,21 @@ class Synchronizer{
    for(let i=0;i<records.length;i+=250)await this.api.request('push',{clinic_appointments:records.slice(i,i+250)});
    await this.api.request('push',{history_synced_patient_ids:patients.map(p=>p.clinic_patient_id)});
  }
- async qr(directory,apiUrl,generate=require('./qr-generator').generatePatientQR){
+ async syncQRKey(p,hash){
+   const result=await this.api.request('issue-patient-qr',{clinic_patient_id:p.clinic_patient_id,registration_no:p.registration,phone:p.mobile,qr_key:hash});
+   if(result?.accepted!==true)throw Error('QR key not accepted');
+   await this.repository.qrKeyAck(p,hash);
+ }
+ async qrKeys(){
+   if(!this.repository.hasQR?.())return {more:false};
+   const records=await this.repository.qrKeyPending(this.qrKeyCursor||0);
+   this.qrKeyCursor=records.length===100?Number(records.at(-1).registration):0;
+   if(records.length){await this.pushMasterRecords({patients:records.map(({qr_key,...p})=>p)});await this.pushClinicHistory(records);}
+   let failed=0;
+   for(const p of records){try{await this.syncQRKey(p,p.qr_key);}catch{failed++;this.log('error','QR key pending retry','qrKeys');}}
+   return {failed,more:records.length===100,progress:await this.repository.qrProgress()};
+ }
+ async qr(directory,apiUrl,generate=require('./qr-generator').generatePatientQR,reserve=()=>true){
    if(!this.repository.hasQR?.())return {more:false};
    if(!this.qrQueue.length){
       const patients=await this.repository.qrPending(this.qrCursor);
@@ -62,20 +76,21 @@ class Synchronizer{
       this.qrBatchMore=patients.length===100;
       this.qrCursor=this.qrBatchMore?Number(patients.at(-1).registration):0;
    }
-   // Fetch 100, process 10 per worker turn so online booking/token work is not starved.
-   const patients=this.qrQueue.splice(0,10);
-   let failed=0;
-   for(const p of patients){
+   let failed=0,blocked=false;
+   for(let i=0;i<10&&this.qrQueue.length;i++){
+      if(!reserve()){blocked=true;break;}
+      const p=this.qrQueue.shift();
       try{
          const crypto=require('node:crypto'),token=crypto.randomBytes(32).toString('hex');
          const hash=crypto.createHash('sha256').update(token).digest('hex');
-         const result=await this.api.request('issue-patient-qr',{clinic_patient_id:p.clinic_patient_id,registration_no:p.registration,phone:p.mobile,qr_key:hash});
-         if(result?.accepted!==true)throw Error('QR key not accepted');
          const file=await generate(directory,p.registration,token,apiUrl);
-         await this.repository.qrMark(p,file);
+         await this.repository.qrMark(p,file,hash);
+         // The local database is the retry queue. A failed network call
+         // cannot cause the image to be regenerated or lose its key.
+         try{await this.syncQRKey(p,hash);}catch{this.log('error','QR key pending retry','qrKeys');}
       }catch{failed++;this.log('error','QR retained for retry','qr');}
    }
-   return {failed,more:this.qrQueue.length>0||this.qrBatchMore,progress:await this.repository.qrProgress()};
+   return {failed,more:!blocked&&(this.qrQueue.length>0||this.qrBatchMore),progress:await this.repository.qrProgress()};
  }
  async payments(){
    if(!this.repository.hasPaymentHistory?.())return {more:false};
@@ -87,6 +102,7 @@ class Synchronizer{
  async heartbeat(){await this.api.request('heartbeat',{});}
 }
 module.exports={Api,Synchronizer};
+
 
 
 

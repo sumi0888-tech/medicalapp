@@ -53,7 +53,9 @@ function render(r){
     $('qr-count').textContent=qr?qr.completed.toLocaleString()+' / '+qr.total.toLocaleString()+' completed':'Not yet synchronized';
     $('qr-percent').textContent=qr?percent+'% completed':'—';
     $('qr-progress').value=percent;
-    $('qr-state').textContent=r.windows?.state!=='running'?'Service stopped — last recorded progress':r.status?.streams?.qr?.ok===false?'Retrying failed QR records':qr?'QR processing active':'Waiting for approved QR queries';
+    const cmd=r.qrControl||{mode:'paused'},used=r.qrTestUsed||0;
+    $('qr-state').textContent=r.windows?.state!=='running'?'Service stopped — last recorded progress':cmd.mode==='paused'?'QR generation paused':cmd.mode==='test'?'Test: '+used+' / '+cmd.limit+' attempted'+(used>=cmd.limit?' — complete':''):r.status?.streams?.qr?.ok===false?'Retrying failed QR records':'QR generation enabled';
+    $('qr-keys').textContent=qr?(qr.keySynced||0).toLocaleString()+' / '+(qr.keyTotal||0).toLocaleString()+' keys synced'+(r.status?.streams?.qrKeys?.ok===false?' — retrying':''):'Waiting for status';
     $('qr-pending').textContent=qr?Math.max(0,qr.total-qr.completed).toLocaleString()+' pending':'—';
     controls();
 }
@@ -117,3 +119,10 @@ $('refresh').onclick=refresh;$('logs-refresh').onclick=refresh;
 controls();init();setInterval(refresh,5000);
 
 
+
+
+async function qrAction(mode){
+    try{const count=Number($('qr-test-count').value);await window.router.qrControl(mode,count);$('qr-control-message').textContent=mode==='paused'?'Generation paused; QR-key retries remain enabled.':mode==='test'?'Test limit saved.':'QR generation enabled.';await refresh();}
+    catch(e){$('qr-control-message').textContent=e.message;}
+}
+$('qr-start').onclick=()=>qrAction('run');$('qr-pause').onclick=()=>qrAction('paused');$('qr-test').onclick=()=>qrAction('test');

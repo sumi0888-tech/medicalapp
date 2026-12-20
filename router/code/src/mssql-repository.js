@@ -57,7 +57,7 @@ class SqlServerRepository {
     }
     loadQueries() {
         const queries=Object.create(null);
-        for (const name of [...PROCEDURES,'paymentHistory','clinicAppointmentHistory','qrPending','qrMark','qrProgress']) {
+        for (const name of [...PROCEDURES,'paymentHistory','clinicAppointmentHistory','qrPending','qrMark','qrProgress','qrKeyPending','qrKeyAck']) {
             let sql;
             try {
                 sql=fs.readFileSync(path.join(this.queryDirectory,name+'.sql'),'utf8').replace(/^\uFEFF/,'');
@@ -115,7 +115,7 @@ class SqlServerRepository {
         this.mappingReady=true;
     }
     async execute(name, params={}) {
-        if(!this.mappingReady || !this.pool || !([...PROCEDURES,'paymentHistory','clinicAppointmentHistory','qrPending','qrMark','qrProgress'].includes(name))) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        if(!this.mappingReady || !this.pool || !([...PROCEDURES,'paymentHistory','clinicAppointmentHistory','qrPending','qrMark','qrProgress','qrKeyPending','qrKeyAck'].includes(name))) throw invalid('SQL_MAPPING_NOT_APPROVED');
         const statement=this.queries ? this.queries[name] : this.config.procedures?.[name];
         if(!statement) {
             if(this.queries && name==='appointmentStatuses') return [];
@@ -232,7 +232,7 @@ class SqlServerRepository {
         return {records,cursor,more:records.length===limit};
     }
     hasClinicHistory(){return !!this.queries?.clinicAppointmentHistory;}
-    hasQR(){return this.hasClinicHistory()&&['qrPending','qrMark','qrProgress'].every(k=>!!this.queries?.[k]);}
+    hasQR(){return this.hasClinicHistory()&&['qrPending','qrMark','qrProgress','qrKeyPending','qrKeyAck'].every(k=>!!this.queries?.[k]);}
     async clinicHistory(patients){
         if(!this.hasClinicHistory()||!patients.length)return [];
         const ids=patients.map(p=>String(p.clinic_patient_id));
@@ -245,18 +245,29 @@ class SqlServerRepository {
         if(rows.length>100)throw invalid('INVALID_QR_BATCH');
         return rows.map(r=>this.patientRow(r));
     }
-    async qrMark(p,file){
+    async qrMark(p,file,hash){
         if(typeof file!=='string'||file.length>500)throw invalid('INVALID_QR_PATH');
-        const rows=await this.execute('qrMark',{registration:integer(p.registration,1),mobile:p.mobile,qr_path:file});
+        if(!/^[a-f0-9]{64}$/.test(hash))throw invalid('INVALID_QR_KEY');
+        const rows=await this.execute('qrMark',{registration:integer(p.registration,1),mobile:p.mobile,qr_path:file,qr_key:hash});
         if(Number(rows[0]?.accepted)!==1)throw invalid('QR_MARK_NOT_CONFIRMED');
     }
     async qrProgress(){
         const rows=await this.execute('qrProgress');
-        return {total:integer(rows[0]?.total),completed:integer(rows[0]?.completed)};
+        return {total:integer(rows[0]?.total),completed:integer(rows[0]?.completed),keyTotal:integer(rows[0]?.key_total??0),keySynced:integer(rows[0]?.key_synced??0)};
+    }
+    async qrKeyPending(after=0){
+        const rows=await this.execute('qrKeyPending',{after_registration:integer(after)});
+        if(rows.length>100)throw invalid('INVALID_QR_KEY_BATCH');
+        return rows.map(r=>{if(!/^[a-f0-9]{64}$/.test(r.qr_key))throw invalid('INVALID_QR_KEY');return {...this.patientRow(r),qr_key:r.qr_key};});
+    }
+    async qrKeyAck(p,hash){
+        const rows=await this.execute('qrKeyAck',{registration:integer(p.registration,1),qr_key:hash});
+        if(Number(rows[0]?.accepted)!==1)throw invalid('QR_KEY_ACK_NOT_CONFIRMED');
     }
     async close() { this.mappingReady=false; if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }
 }
 module.exports=SqlServerRepository;
+
 
 
 

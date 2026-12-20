@@ -33,7 +33,7 @@
     <article class="card stream-card" data-operation="masters" data-state="pending"><div class="stream-top"><span class="stream-icon">M</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Patient &amp; doctor data</h3><p>Master record synchronization</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
     <article class="card stream-card" data-operation="heartbeat" data-state="pending"><div class="stream-top"><span class="stream-icon">↔</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Website API</h3><p>Router heartbeat and API access</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
   </div>
-  <article class="card qr-card"><div class="stream-top"><h3>Patient QR images</h3><strong id="qr-percent">—</strong></div><h2 id="qr-count">Not yet synchronized</h2><progress id="qr-progress" value="0" max="100" aria-label="QR generation progress"></progress><p id="qr-pending" class="muted">—</p><p id="qr-state" class="muted">Waiting for status</p></article>
+  <article class="card qr-card"><div class="stream-top"><h3>Patient QR images</h3><strong id="qr-percent">—</strong></div><h2 id="qr-count">Not yet synchronized</h2><progress id="qr-progress" value="0" max="100" aria-label="QR generation progress"></progress><p id="qr-pending" class="muted">—</p><p id="qr-state" class="muted">Waiting for status</p><div class="actions qr-actions"><button class="btn primary" id="qr-start" type="button">Start QR generation</button><button class="btn secondary" id="qr-pause" type="button">Pause</button><label>Test count <input type="number" id="qr-test-count" min="1" max="100" value="5"></label><button class="btn secondary" id="qr-test" type="button">Run test</button></div><p id="qr-control-message" role="status"></p><h3>QR key synchronization</h3><p id="qr-keys">Waiting for status</p></article>
   <div class="card worker-data"><div><h3>Sync worker</h3><p>One Windows service runs the synchronization and local QR generation tasks. Restarting the router restarts the worker.</p></div><button type="button" class="btn secondary" id="open-logs">View logs</button></div>
 </section>
 <section id="panel-settings" hidden>
@@ -76,5 +76,6 @@
 <script src="renderer.js"></script>
 </body>
 </html>
+
 
 

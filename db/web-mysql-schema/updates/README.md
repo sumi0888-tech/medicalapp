@@ -36,3 +36,9 @@ no historical method or gateway reference is inferred. Restore backup if DDL fai
 (SHA-256 credential digest) / clinic_history_synced_at. Apply once after 006
 with writes paused, deploy web PHP and assets, then upgrade the router.
 No existing appointment or payment IDs are changed. Restore backup on DDL error.
+
+
+008: Adds persistent QR browser sessions after 007. Apply before deploying the
+full QR login PHP; no existing patient IDs or QR keys change. QR browser
+credentials are stored as hashes; logout deletes the session and key rotation
+revokes the old browser sessions. Regular login timeout is unchanged.

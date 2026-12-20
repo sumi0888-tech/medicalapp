@@ -71,17 +71,17 @@ test('clinic payment paging retries the same cursor and restarts after a complet
 test('QR is issued only after patient and history sync; marks only written images',async()=>{
  const calls=[],p={id:'web-p',registration:'12',clinic_patient_id:'12',mobile:'9000000000'};
  const repo={hasQR:()=>true,hasClinicHistory:()=>true,qrPending:async()=>[p],doctorMasters:async()=>[{id:'d'}],
-  clinicHistory:async()=>[{clinic_appointment_id:'historic-1'}],qrMark:async(patient,file)=>{assert.equal(file,'12.png');calls.push('mark');},
+  clinicHistory:async()=>[{clinic_appointment_id:'historic-1'}],qrMark:async(patient,file,hash)=>{assert.equal(file,'12.png');assert.equal(hash,digest);calls.push('mark');},qrKeyAck:async()=>calls.push('ack'),
   qrProgress:async()=>({total:1,completed:1})};
  let digest;
  const api={request:async(op,body)=>{if(op==='push'){calls.push(Object.keys(body)[0]);return true;}
-  assert.equal(op,'issue-patient-qr');digest=body.qr_key;assert.match(digest,/^[a-f0-9]{64}$/);calls.push('issue');return {accepted:true};}};
+  assert.equal(op,'issue-patient-qr');assert.equal(body.qr_key,digest);assert.match(digest,/^[a-f0-9]{64}$/);calls.push('issue');return {accepted:true};}};
  const sync=new Synchronizer(repo,api,()=>{});
  const result=await sync.qr('/tmp/qr','https://example.com/sync',async(dir,reg,token)=>{
-  assert.equal(require('node:crypto').createHash('sha256').update(token).digest('hex'),digest);
+  digest=require('node:crypto').createHash('sha256').update(token).digest('hex');
   assert.notEqual(token,digest);calls.push('png');return '12.png';
  });
- assert.deepEqual(calls,['doctors','patients','clinic_appointments','history_synced_patient_ids','issue','png','mark']);
+ assert.deepEqual(calls,['doctors','patients','clinic_appointments','history_synced_patient_ids','png','mark','issue','ack']);
  assert.equal(result.progress.completed,1);
 });
 test('failed history upload or PNG never advances QR completion',async()=>{
@@ -94,4 +94,27 @@ test('failed history upload or PNG never advances QR completion',async()=>{
  assert.equal(issued,0);historyFailed=false;
  const r=await s.qr('/tmp','https://example.com',async()=>{throw Error('disk unavailable');});
  assert.equal(r.failed,1);assert.equal(marked,0);
+});
+
+
+test('failed key sync retries existing saved digest without generating another image',async()=>{
+ const p={registration:'1',clinic_patient_id:'1',mobile:'9000000000'};
+ let local=null,accepted=0,images=0,offline=true;
+ const repo={hasQR:()=>true,hasClinicHistory:()=>true,qrPending:async()=>[p],doctorMasters:async()=>[],clinicHistory:async()=>[],
+ qrMark:async(_,file,hash)=>{local={...p,qr_key:hash};},qrKeyPending:async()=>local?[local]:[],qrKeyAck:async(_,hash)=>{assert.equal(hash,local.qr_key);local=null;accepted++;},qrProgress:async()=>({total:1,completed:images,keySynced:accepted})};
+ const api={request:async(op,b)=>{if(op==='push'){assert.ok(!(b.patients||[]).some(p=>p.qr_key));return true;}if(offline)throw Error('offline');assert.equal(b.qr_key,local.qr_key);return {accepted:true};}};
+ const sync=new Synchronizer(repo,api,()=>{});
+ await sync.qr('/tmp','https://example.com',async()=>{images++;return '1.png';});
+ assert.equal(images,1);assert.ok(local);assert.equal(accepted,0);
+ offline=false;await sync.qrKeys();assert.equal(accepted,1);assert.equal(local,null);assert.equal(images,1);
+});
+test('QR test limit persists; pause and new command invalidate previous run',()=>{
+ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),c=require('../src/qr-control');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qr-test-'));
+ try{assert.equal(c.command(dir).mode,'paused');const t=c.setCommand(dir,'test',5);
+ for(let i=0;i<5;i++)assert.equal(c.reserve(dir,t.id),true);
+ assert.equal(c.reserve(dir,t.id),false);assert.equal(c.progress(dir),5);
+ const run=c.setCommand(dir,'run');assert.equal(c.reserve(dir,t.id),false);assert.equal(c.reserve(dir,run.id),true);
+ c.setCommand(dir,'paused');assert.equal(c.reserve(dir,run.id),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

@@ -34,7 +34,7 @@ function body(): array {if(($_POST['_web_form']??'')==='1')return $_POST;$raw=fi
 function id(): string {return bin2hex(random_bytes(16));}
 function tx(callable $fn){db()->beginTransaction();try{$r=$fn();db()->commit();return $r;}catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}}
 function requirePost():void{if($_SERVER['REQUEST_METHOD']!=='POST')fail('Method not allowed',405);}
-function sessionStart():void{session_set_cookie_params(['httponly'=>true,'secure'=>envv('APP_ENV')!=='development','samesite'=>'Strict','path'=>'/']);session_start();if(isset($_SESSION['last'])&&time()-$_SESSION['last']>1800){session_unset();session_regenerate_id(true);}$_SESSION['last']=time();$_SESSION['csrf']??=id();}
+function sessionStart():void{session_set_cookie_params(['httponly'=>true,'secure'=>envv('APP_ENV')!=='development','samesite'=>'Strict','path'=>'/']);session_start();require_once __DIR__.'/models/PatientQR.php';$qr=qrRestoreSession();if(!$qr&&isset($_SESSION['last'])&&time()-$_SESSION['last']>1800){session_unset();session_regenerate_id(true);}$_SESSION['last']=time();$_SESSION['csrf']??=id();}
 function csrf():void{if(!hash_equals($_SESSION['csrf']??'',$_SERVER['HTTP_X_CSRF_TOKEN']??$_POST['_csrf']??''))fail('Invalid CSRF token',403);}
 function patient():string{if(empty($_SESSION['patient']))fail('Sign in required',401);$p=one('SELECT mobile FROM patients WHERE id=?',[$_SESSION['patient']]);if(!$p||$p['mobile']!==($_SESSION['mobile']??null)){session_unset();fail('Sign in again',401);}return $_SESSION['patient'];}
 function admin():string{if(empty($_SESSION['admin']))fail('Admin sign in required',401);return $_SESSION['admin'];}
@@ -126,5 +126,6 @@ function validateAdminCaptcha(string $response): bool {
 function bookingId(): string {
     return strtoupper(bin2hex(random_bytes(4)));
 }
+
 
 
