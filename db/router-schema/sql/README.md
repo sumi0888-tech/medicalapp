@@ -66,3 +66,21 @@ validating mappings. The worker starts paused, with a configurable 1–100
 test attempt limit. It generates at most 10 PNG images per turn, writes the
 local DB flags and path, then syncs the key immediately. Failed key syncs
 retry independently, including while image generation is paused.
+
+## Build installer with clinic mappings
+
+The versioned clinic-specific mapping source is in `clinic-query-pack/`.
+Review README.txt and run the setup and validation scripts on an isolated test
+database before enabling synchronization on production. Never commit live
+patient data, credentials, configuration, generated QR images or QR keys.
+
+From the repository root in PowerShell:
+
+```powershell
+Compress-Archive -Path .\db\router-schema\sql\clinic-query-pack\* -DestinationPath "$env:TEMP\Clinic_SQL_Queries.zip" -Force
+Set-Location .\router\code
+.\build-windows.ps1 -ClinicSqlZip "$env:TEMP\Clinic_SQL_Queries.zip"
+```
+
+The generic build remains available without clinic mappings; custom approved
+query packs can still be supplied explicitly.
