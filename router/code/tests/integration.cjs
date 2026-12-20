@@ -10,6 +10,10 @@ function browser(area='patient'){let cookie='',csrf='';return async function web
  await assert.rejects(api.request('push',{doctors:[{...originalDoctor,clinic_doctor_id:'conflict-id'}]}),/Sync API push failed/);
  const web=browser();await web('state');await web('login',{registration:'ANH45218',mobile:'9999999999'},401);await web('login',{registration:'ANH45218',mobile:'9000000000'});
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));const date=parts.year+'-'+parts.month+'-'+parts.day;
+ await api.request('push',{tokens:[{doctor_id:'deepak',clinic_doctor_id:'deepak',visit_date:date,token:7}]});
+ assert.ok((await web('state')).tokens.some(t=>t.doctor_id==='deepak'&&Number(t.token)===7));
+ await api.request('push',{tokens:[{doctor_id:'deepak',clinic_doctor_id:'deepak',visit_date:date,token:null}]});
+ assert.equal((await web('state')).tokens.some(t=>t.doctor_id==='deepak'&&t.visit_date===date),false);
  const a=await web('book',{doctor:'deepak',date},201);assert.equal((await web('state')).appointments.find(x=>x.id===a.id).amount,500,'website fee preserved after clinic master refresh');await web('book',{doctor:'deepak',date},409);await web('test-payment',{id:a.id});
  const queued=(await api.request('pull')).find(e=>e.kind==='appointment'&&e.payload.id===a.id);
  assert.equal(queued.payload.clinic_patient_id,'p1');assert.equal(queued.payload.clinic_doctor_id,'deepak');

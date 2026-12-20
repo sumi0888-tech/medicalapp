@@ -22,7 +22,7 @@ jobs:
       - name: Clean Windows install smoke check
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/AnujNursingHome-SyncRouter-Setup-0.1.4.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/AnujNursingHome-SyncRouter-Setup-0.1.5.exe | Select-Object -First 1
           if (!$setup) { throw "Setup file missing" }
           $target = "$env:ProgramFiles\Anuj Nursing Home Sync Router"
           $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru

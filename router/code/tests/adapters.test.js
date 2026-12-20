@@ -3,7 +3,7 @@ const SqlServerRepository=require('../src/mssql-repository'),{validate}=require(
 const {Synchronizer}=require('../src/sync');
 const procedures={patients:'dbo.Patients',doctors:'dbo.Doctors',register:'dbo.Register',appointment:'dbo.Appointment',cancel:'dbo.Cancel',tokens:'dbo.Tokens',appointmentStatuses:'dbo.Statuses'};
 const sqlConfig={host:'clinic',port:1433,database:'test',user:'router',password:'test-only',schemaApproved:true,procedures};
-function fakeDriver(allowed=1){
+function fakeDriver(allowed=1, token=2){
     const calls=[],bookings=new Map();let next=1;
     class Pool{
         constructor(opts){calls.push(['connect-options',opts.options]);}
@@ -18,7 +18,7 @@ function fakeDriver(allowed=1){
                     [procedures.doctors]:[{id:'d1',clinic_doctor_id:42,name:'Demo Doctor',fee_paise:50000,active:true,details:'{"off":[]}'}],
                     [procedures.register]:[{id:params.web_patient_id,registration:'R2'}],
                     [procedures.cancel]:[{accepted:1}],
-                    [procedures.tokens]:[{doctor_id:'d1',visit_date:new Date('2026-12-20T00:00:00Z'),token:2}],
+                    [procedures.tokens]:[{doctor_id:'d1',visit_date:new Date('2026-12-20T00:00:00Z'),token}],
                     [procedures.appointmentStatuses]:[{id:'b1',status:'COMPLETED'}]
                 };
                 if(name===procedures.appointment){
@@ -125,4 +125,11 @@ test('opted-in procedures receive clinic IDs separately from web IDs',async()=>{
         assert.equal(params.patient_id,'web-p');assert.equal(params.clinic_patient_id,'101');
         assert.equal(params.doctor_id,'web-d');assert.equal(params.clinic_doctor_id,'42');
     }finally{await repo.close();}
+});
+
+test('SQL next-token feed explicitly clears idle queues and rejects missing values',async()=>{
+    const {driver}=fakeDriver(1,null);const repo=new SqlServerRepository(sqlConfig,driver);
+    try{await repo.test();assert.deepEqual(await repo.tokens(),[{doctor_id:'d1',visit_date:'2026-12-20',token:null}]);}finally{await repo.close();}
+    const {driver:badDriver}=fakeDriver(1,0);const bad=new SqlServerRepository(sqlConfig,badDriver);
+    try{await bad.test();await assert.rejects(bad.tokens(),/INVALID_SQL_NUMBER/);}finally{await bad.close();}
 });

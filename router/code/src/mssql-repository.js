@@ -170,7 +170,7 @@ class SqlServerRepository {
         return {patients,doctors};
     }
     async tokens() {
-        return (await this.execute('tokens')).map(t=>({doctor_id:identifier(t.doctor_id),...(t.clinic_doctor_id==null?{}:{clinic_doctor_id:clinicIdentifier(t.clinic_doctor_id)}),visit_date:asDate(t.visit_date),token:integer(t.token,1)}));
+        return (await this.execute('tokens')).map(t=>({doctor_id:identifier(t.doctor_id),...(t.clinic_doctor_id==null?{}:{clinic_doctor_id:clinicIdentifier(t.clinic_doctor_id)}),visit_date:asDate(t.visit_date),token:t.token===null?null:integer(t.token,1)}));
     }
     async appointmentStatuses() {
         return (await this.execute('appointmentStatuses')).map(a=>{

@@ -91,7 +91,17 @@ if($op==='push'){
             $source=syncClinicIdentifier($t['clinic_doctor_id']??null);
             $doctor=$source===null?one('SELECT id FROM doctors WHERE id=?',[$t['doctor_id']]):one('SELECT id FROM doctors WHERE clinic_doctor_id=?',[$source]);
             if(!$doctor)throw new RuntimeException('Unknown token doctor');
-            q('INSERT INTO running_tokens(doctor_id,visit_date,token) VALUES (?,?,?) ON DUPLICATE KEY UPDATE token=VALUES(token),updated_at=UTC_TIMESTAMP(6)',[$doctor['id'],$t['visit_date'],$t['token']]);
+            $visit=$t['visit_date']??'';
+            if(!is_string($visit)||!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D',$visit,$parts)||!checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1])||!array_key_exists('token',$t))
+                throw new RuntimeException('Invalid running token update');
+            // An explicit null clears the display when there is no eligible next appointment.
+            if($t['token']===null){
+                q('DELETE FROM running_tokens WHERE doctor_id=? AND visit_date=?',[$doctor['id'],$visit]);
+                continue;
+            }
+            $token=filter_var($t['token'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if($token===false)throw new RuntimeException('Invalid running token');
+            q('INSERT INTO running_tokens(doctor_id,visit_date,token) VALUES (?,?,?) ON DUPLICATE KEY UPDATE token=VALUES(token),updated_at=UTC_TIMESTAMP(6)',[$doctor['id'],$visit,$token]);
         }
     });
     respond(true);
