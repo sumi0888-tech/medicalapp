@@ -57,7 +57,7 @@ class SqlServerRepository {
     }
     loadQueries() {
         const queries=Object.create(null);
-        for (const name of [...PROCEDURES,'paymentHistory']) {
+        for (const name of [...PROCEDURES,'paymentHistory','clinicAppointmentHistory','qrPending','qrMark','qrProgress']) {
             let sql;
             try {
                 sql=fs.readFileSync(path.join(this.queryDirectory,name+'.sql'),'utf8').replace(/^\uFEFF/,'');
@@ -115,7 +115,7 @@ class SqlServerRepository {
         this.mappingReady=true;
     }
     async execute(name, params={}) {
-        if(!this.mappingReady || !this.pool || !([...PROCEDURES,'paymentHistory'].includes(name))) throw invalid('SQL_MAPPING_NOT_APPROVED');
+        if(!this.mappingReady || !this.pool || !([...PROCEDURES,'paymentHistory','clinicAppointmentHistory','qrPending','qrMark','qrProgress'].includes(name))) throw invalid('SQL_MAPPING_NOT_APPROVED');
         const statement=this.queries ? this.queries[name] : this.config.procedures?.[name];
         if(!statement) {
             if(this.queries && name==='appointmentStatuses') return [];
@@ -192,6 +192,7 @@ class SqlServerRepository {
         });
     }
     async validateMasters() {
+        if(this.hasQR())await this.qrProgress();
         if(this.hasPaymentHistory())await this.paymentPage({year:'0000',bill:0},5);
         if(!this.pagedPatients())return this.masters();
         await this.doctorMasters();
@@ -230,9 +231,33 @@ class SqlServerRepository {
         });
         return {records,cursor,more:records.length===limit};
     }
+    hasClinicHistory(){return !!this.queries?.clinicAppointmentHistory;}
+    hasQR(){return this.hasClinicHistory()&&['qrPending','qrMark','qrProgress'].every(k=>!!this.queries?.[k]);}
+    async clinicHistory(patients){
+        if(!this.hasClinicHistory()||!patients.length)return [];
+        const ids=patients.map(p=>String(p.clinic_patient_id));
+        if(ids.length>250||ids.some(id=>!/^\d{1,10}$/.test(id)))throw invalid('INVALID_SQL_HISTORY_PATIENT');
+        const rows=await this.execute('clinicAppointmentHistory',{registrations:','+ids.join(',')+','});
+        return rows.map(r=>({clinic_provider:'mssql',clinic_appointment_id:identifier(r.clinic_appointment_id),clinic_patient_id:clinicIdentifier(r.clinic_patient_id),clinic_doctor_id:clinicIdentifier(r.clinic_doctor_id),visit_date:asDate(r.visit_date),token:integer(r.token,1),web_booking_id:clinicIdentifier(r.web_booking_id)}));
+    }
+    async qrPending(after=0){
+        const rows=await this.execute('qrPending',{after_registration:integer(after)});
+        if(rows.length>100)throw invalid('INVALID_QR_BATCH');
+        return rows.map(r=>this.patientRow(r));
+    }
+    async qrMark(p,file){
+        if(typeof file!=='string'||file.length>500)throw invalid('INVALID_QR_PATH');
+        const rows=await this.execute('qrMark',{registration:integer(p.registration,1),mobile:p.mobile,qr_path:file});
+        if(Number(rows[0]?.accepted)!==1)throw invalid('QR_MARK_NOT_CONFIRMED');
+    }
+    async qrProgress(){
+        const rows=await this.execute('qrProgress');
+        return {total:integer(rows[0]?.total),completed:integer(rows[0]?.completed)};
+    }
     async close() { this.mappingReady=false; if(this.pool) { const pool=this.pool;this.pool=null;await pool.close(); } }
 }
 module.exports=SqlServerRepository;
+
 
 
 

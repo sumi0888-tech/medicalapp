@@ -30,3 +30,9 @@ independent clinic bill history. Back up, pause web writes and stop router, appl
 006 once after 005, deploy PHP, then restart. Fresh installs already include 006.
 Historical payment modes remain unknown except known web order/payment pairs;
 no historical method or gateway reference is inferred. Restore backup if DDL fails.
+
+
+007: Adds independent clinic appointment history and nullable patients.qr_key
+(SHA-256 credential digest) / clinic_history_synced_at. Apply once after 006
+with writes paused, deploy web PHP and assets, then upgrade the router.
+No existing appointment or payment IDs are changed. Restore backup on DDL error.

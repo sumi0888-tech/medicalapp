@@ -39,7 +39,7 @@ ipcMain.handle('router:service',async(_,action)=>{
 });
 ipcMain.handle('router:config',()=>{
     const c=parse('config.json');
-    return {provider:c.provider||'mysql',apiUrl:c.apiUrl||'',development:!!c.development,
+    return {qrDirectory:c.qrDirectory||'C:\\Project\\Data\\QR',provider:c.provider||'mysql',apiUrl:c.apiUrl||'',development:!!c.development,
         queryMode:c.database?.queryMode||(c.database?.procedures?'procedures':'files'),
         schemaApproved:c.database?.schemaApproved===true,trustLocalCertificate:c.database?.options?.trustServerCertificate===true,
         database:{host:c.database?.host||'localhost',port:c.database?.port||3306,database:c.database?.database||'',user:c.database?.user||''},intervals:c.intervals||{}};
@@ -80,5 +80,6 @@ ipcMain.handle('router:open-queries',async()=>{
     const error=await shell.openPath(folder);if(error)throw Error('Could not open SQL query folder.');
 });
 app.whenReady().then(make);app.on('window-all-closed',()=>app.quit());
+
 
 

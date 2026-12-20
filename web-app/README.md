@@ -73,3 +73,21 @@ and refund.processed webhook events for transaction refresh. This does not
 initiate refunds or change the existing appointment cancellation/refund policy.
 Older transactions retain known booking/order IDs; unknown metadata remains NULL.
 The SQL Server paymentHistory.sql query is optional and requires approval.
+
+
+## Clinic appointment history and patient QR (007)
+Apply 007-clinic-appointments-qr.sql after 006; fresh schemas include it.
+Clinic history is separate from online booking records. It uses explicit
+clinic patient/doctor IDs and stable source identities; mapped web bookings
+are not shown twice. Unmapped legacy records do not claim a completion or
+payment status. Only uniquely recognized clinic doctor names are included.
+The router acknowledges each patient's imported history before requesting QR
+activation. QR codes are generated on the Windows router, not the website.
+They contain a random 256-bit credential in a URL fragment; the web
+patients.qr_key column stores only its SHA-256 digest. Scanning creates a
+15-minute read-only appointment-list session (no OTP and no normal portal
+login); payment, booking, cancellation, profile and receipt routes require
+normal login. A copy of the QR grants the same read-only access: protect printed
+QRs and files, and revoke a lost QR by clearing qr_key and resetting the local
+QR flag for that patient before regeneration. No plaintext token/phone or
+registration is included in the URL query. Use HTTPS; never log QR content.

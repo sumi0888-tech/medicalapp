@@ -48,6 +48,13 @@ function render(r){
         error.textContent=state.code?'Error: '+state.code:'';
         error.hidden=!state.code;
     }
+    const qr=r.status?.qrProgress;
+    const percent=qr&&qr.total?Math.min(100,Math.round(qr.completed*1000/qr.total)/10):0;
+    $('qr-count').textContent=qr?qr.completed.toLocaleString()+' / '+qr.total.toLocaleString()+' completed':'Not yet synchronized';
+    $('qr-percent').textContent=qr?percent+'% completed':'—';
+    $('qr-progress').value=percent;
+    $('qr-state').textContent=r.windows?.state!=='running'?'Service stopped — last recorded progress':r.status?.streams?.qr?.ok===false?'Retrying failed QR records':qr?'QR processing active':'Waiting for approved QR queries';
+    $('qr-pending').textContent=qr?Math.max(0,qr.total-qr.completed).toLocaleString()+' pending':'—';
     controls();
 }
 async function refresh(){
@@ -79,7 +86,7 @@ form.addEventListener('submit',async e=>{
     say('message','Testing connections…','info');
     const v=Object.fromEntries(new FormData(form));
     try{
-        const result=await window.router.save({mappingConfirmed:$('mapping-confirm').checked,queryMode:v.queryMode,trustLocalCertificate:form.elements.trustLocalCertificate.checked,provider:v.provider,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
+        const result=await window.router.save({mappingConfirmed:$('mapping-confirm').checked,queryMode:v.queryMode,trustLocalCertificate:form.elements.trustLocalCertificate.checked,provider:v.provider,qrDirectory:v.qrDirectory,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
         mappingStatus(result.schemaApproved);
         say('message',result.provider!=='mysql'&&!result.schemaApproved?'Connections verified and saved. Validate the SQL mappings before starting the service.':'Connections verified. Settings saved. Restart the service to apply.','success');
         form.elements.password.value='';form.elements.apiKey.value='';await refresh();
@@ -108,4 +115,5 @@ for(const action of ['start','stop','restart'])$(action).onclick=async()=>{
 };
 $('refresh').onclick=refresh;$('logs-refresh').onclick=refresh;
 controls();init();setInterval(refresh,5000);
+
 

@@ -52,3 +52,17 @@ map by name, or send gateway method guesses. Only a matching existing web
 booking/payment/registration from the same provider is linked. Unmapped bills
 remain independent clinic payment records. No payment history is read unless
 the private query is installed and the changed file mappings revalidated.
+
+
+## Optional clinic appointment history and QR (0.1.9)
+Editable file mode only. clinicAppointmentHistory accepts a comma-delimited
+list of validated numeric registration IDs, returns clinic_appointment_id,
+clinic_patient_id, clinic_doctor_id, visit_date, token and nullable web_booking_id.
+qrPending accepts after_registration and returns up to 100 unique pending
+patient-master records in ascending numeric registration order. qrMark accepts
+registration, mobile, qr_path and returns accepted=1 only after durable update.
+qrProgress returns total and completed. Install all four files and run the
+DBA-approved clinic QR column migration before validating changed mappings.
+The worker generates 10 images per turn from a batch of 100, keeping other
+sync services responsive. Only after patient/history acknowledgment and web
+QR key acceptance and successful local PNG write is the clinic flag updated.

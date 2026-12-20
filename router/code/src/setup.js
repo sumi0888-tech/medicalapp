@@ -1,5 +1,6 @@
 'use strict';
 const {validate}=require('./config');
+const path=require('node:path');
 function composeConfig(c,prior={}) {
     if(!['mysql','mssql','mssql-legacy'].includes(c?.provider)||typeof c.apiUrl!=='string'||!c.database?.host||!c.database?.database||!c.database?.user) throw Error('Complete configuration required');
     const port=c.provider==='mssql-legacy'?1433:Number(c.database.port);
@@ -27,7 +28,9 @@ function composeConfig(c,prior={}) {
         }
     }
     const apiKey=c.apiKey||prior.apiKey;
-    return validate({provider:c.provider,development:!!c.development,apiUrl:c.apiUrl,apiKey,database,intervals:{appointments:15,tokens:5,masters:300,heartbeat:60,...(prior.intervals||{})}});
+    const qrDirectory=c.qrDirectory||prior.qrDirectory||'C:\\Project\\Data\\QR';
+    if(typeof qrDirectory!=='string'||!(/^[A-Za-z]:[\\/]/.test(qrDirectory)||path.isAbsolute(qrDirectory))||qrDirectory.length>400)throw Error('Enter an absolute local QR directory');
+    return validate({provider:c.provider,development:!!c.development,apiUrl:c.apiUrl,apiKey,database,qrDirectory,intervals:{appointments:15,tokens:5,masters:300,heartbeat:60,...(prior.intervals||{})}});
 }
 async function testConnectivity(cfg,repo,api){
     try {
@@ -37,3 +40,4 @@ async function testConnectivity(cfg,repo,api){
     }finally{await repo.close();}
 }
 module.exports={composeConfig,testConnectivity};
+

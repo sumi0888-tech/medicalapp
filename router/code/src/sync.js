@@ -3,7 +3,7 @@ class Api{
  async request(op,payload){const u=new URL(this.url);u.searchParams.set('op',op);const r=await fetch(u,{method:payload===undefined?'GET':'POST',headers:{Authorization:'Bearer '+this.key,'Content-Type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok||!j.success){const e=Error('Sync API '+op+' failed ('+r.status+')');e.code='SYNC_API_HTTP_'+r.status;throw e;}return j.data;}
 }
 class Synchronizer{
- constructor(repository,api,log){this.repository=repository;this.api=api;this.log=log;this.masterCursor=0;this.paymentCursor={year:'0000',bill:0};}
+ constructor(repository,api,log){this.repository=repository;this.api=api;this.log=log;this.masterCursor=0;this.paymentCursor={year:'0000',bill:0};this.qrCursor=0;this.qrQueue=[];this.qrBatchMore=false;}
  appointmentIdentity(result,request={}){
    const provider=this.repository.clinicProvider;
    if(!provider)return result; // compatibility for custom/test adapters
@@ -23,6 +23,7 @@ class Synchronizer{
       }
       const page=await this.repository.patientPage(this.masterCursor,250);
       await this.pushMasterRecords({patients:page.patients});
+      await this.pushClinicHistory(page.patients);
       // Advance only after all records in the page were accepted.
       this.masterCursor=page.more?page.cursor:0;
       return {more:page.more};
@@ -44,6 +45,38 @@ class Synchronizer{
      if(batch.length)await this.api.request('push',{[kind]:batch});
    }
  }
+ async pushClinicHistory(patients){
+   if(!this.repository.hasClinicHistory?.()||!patients.length)return;
+   const records=await this.repository.clinicHistory(patients);
+   for(let i=0;i<records.length;i+=250)await this.api.request('push',{clinic_appointments:records.slice(i,i+250)});
+   await this.api.request('push',{history_synced_patient_ids:patients.map(p=>p.clinic_patient_id)});
+ }
+ async qr(directory,apiUrl,generate=require('./qr-generator').generatePatientQR){
+   if(!this.repository.hasQR?.())return {more:false};
+   if(!this.qrQueue.length){
+      const patients=await this.repository.qrPending(this.qrCursor);
+      if(!patients.length){this.qrCursor=0;return {more:false,progress:await this.repository.qrProgress()};}
+      await this.pushMasterRecords({doctors:await this.repository.doctorMasters(),patients});
+      await this.pushClinicHistory(patients);
+      this.qrQueue=patients.slice();
+      this.qrBatchMore=patients.length===100;
+      this.qrCursor=this.qrBatchMore?Number(patients.at(-1).registration):0;
+   }
+   // Fetch 100, process 10 per worker turn so online booking/token work is not starved.
+   const patients=this.qrQueue.splice(0,10);
+   let failed=0;
+   for(const p of patients){
+      try{
+         const crypto=require('node:crypto'),token=crypto.randomBytes(32).toString('hex');
+         const hash=crypto.createHash('sha256').update(token).digest('hex');
+         const result=await this.api.request('issue-patient-qr',{clinic_patient_id:p.clinic_patient_id,registration_no:p.registration,phone:p.mobile,qr_key:hash});
+         if(result?.accepted!==true)throw Error('QR key not accepted');
+         const file=await generate(directory,p.registration,token,apiUrl);
+         await this.repository.qrMark(p,file);
+      }catch{failed++;this.log('error','QR retained for retry','qr');}
+   }
+   return {failed,more:this.qrQueue.length>0||this.qrBatchMore,progress:await this.repository.qrProgress()};
+ }
  async payments(){
    if(!this.repository.hasPaymentHistory?.())return {more:false};
    const page=await this.repository.paymentPage(this.paymentCursor,250);
@@ -54,6 +87,7 @@ class Synchronizer{
  async heartbeat(){await this.api.request('heartbeat',{});}
 }
 module.exports={Api,Synchronizer};
+
 
 
 

@@ -1,6 +1,8 @@
 <?php
 require __DIR__.'/../../../../private/bootstrap.php';
 require_once __DIR__.'/../../../../private/models/ClinicPayment.php';
+require_once __DIR__.'/../../../../private/models/ClinicAppointment.php';
+require_once __DIR__.'/../../../../private/models/PatientQR.php';
 device();$op=$_GET['op']??'';
 if($op==='pull'){
     respond(array_map(function($r){
@@ -14,6 +16,7 @@ if($op==='pull'){
     },q('SELECT event_id,kind,payload FROM outbox WHERE acked_at IS NULL ORDER BY id LIMIT 100')->fetchAll()));
 }
 requirePost();$v=body();
+if($op==='issue-patient-qr'){respond(tx(fn()=>issuePatientQR($v)));}
 if($op==='heartbeat'){
     // Authorized router diagnostics: no credentials, SQL text or patient data in the response.
     $stage='DB_CONNECT';
@@ -137,6 +140,12 @@ if($op==='push'){
         foreach($v['patients']??[] as $p)syncPatientMaster($p);
         foreach($v['doctors']??[] as $d)syncDoctorMaster($d);
         foreach($v['appointments']??[] as $a)syncAppointmentStatus($a);
+        $history=$v['clinic_appointments']??[];
+        if(!is_array($history)||count($history)>250)throw new RuntimeException('Invalid clinic appointment batch');
+        foreach($history as $a)syncClinicAppointment($a);
+        $checked=$v['history_synced_patient_ids']??[];
+        if(!is_array($checked)||count($checked)>250)throw new RuntimeException('Invalid history checkpoint');
+        foreach($checked as $id){if(q('UPDATE patients SET clinic_history_synced_at=UTC_TIMESTAMP() WHERE clinic_patient_id=?',[syncClinicIdentifier($id)])->rowCount()===0&&!one('SELECT internal_id FROM patients WHERE clinic_patient_id=?',[$id]))throw new RuntimeException('Unknown history checkpoint patient');}
         $bills=$v['clinic_payments']??[];
         if(!is_array($bills)||count($bills)>250)throw new RuntimeException('Invalid clinic bill batch');
         foreach($bills as $p)syncClinicPayment($p);
@@ -160,4 +169,5 @@ if($op==='push'){
     respond(true);
 }
 fail('Unknown sync operation',404);
+
 

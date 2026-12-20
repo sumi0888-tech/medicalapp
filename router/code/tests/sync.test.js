@@ -67,3 +67,31 @@ test('clinic payment paging retries the same cursor and restarts after a complet
  assert.deepEqual(cursors,[{year:'0000',bill:0},{year:'0000',bill:0},{year:'2026',bill:1}]);
  assert.deepEqual(sync.paymentCursor,{year:'0000',bill:0});
 });
+
+test('QR is issued only after patient and history sync; marks only written images',async()=>{
+ const calls=[],p={id:'web-p',registration:'12',clinic_patient_id:'12',mobile:'9000000000'};
+ const repo={hasQR:()=>true,hasClinicHistory:()=>true,qrPending:async()=>[p],doctorMasters:async()=>[{id:'d'}],
+  clinicHistory:async()=>[{clinic_appointment_id:'historic-1'}],qrMark:async(patient,file)=>{assert.equal(file,'12.png');calls.push('mark');},
+  qrProgress:async()=>({total:1,completed:1})};
+ let digest;
+ const api={request:async(op,body)=>{if(op==='push'){calls.push(Object.keys(body)[0]);return true;}
+  assert.equal(op,'issue-patient-qr');digest=body.qr_key;assert.match(digest,/^[a-f0-9]{64}$/);calls.push('issue');return {accepted:true};}};
+ const sync=new Synchronizer(repo,api,()=>{});
+ const result=await sync.qr('/tmp/qr','https://example.com/sync',async(dir,reg,token)=>{
+  assert.equal(require('node:crypto').createHash('sha256').update(token).digest('hex'),digest);
+  assert.notEqual(token,digest);calls.push('png');return '12.png';
+ });
+ assert.deepEqual(calls,['doctors','patients','clinic_appointments','history_synced_patient_ids','issue','png','mark']);
+ assert.equal(result.progress.completed,1);
+});
+test('failed history upload or PNG never advances QR completion',async()=>{
+ let historyFailed=true,marked=0,issued=0;
+ const p={registration:'1',clinic_patient_id:'1',mobile:'9000000000'};
+ const repo={hasQR:()=>true,hasClinicHistory:()=>true,qrPending:async()=>[p],doctorMasters:async()=>[],clinicHistory:async()=>[{id:'h'}],qrMark:async()=>marked++,qrProgress:async()=>({total:1,completed:marked})};
+ const api={request:async(op,p)=>{if(p.clinic_appointments&&historyFailed)throw Error('offline');if(op==='issue-patient-qr'){issued++;return {accepted:true};}}};
+ const s=new Synchronizer(repo,api,()=>{});
+ await assert.rejects(s.qr('/tmp','https://example.com',async()=>{throw Error('failed');}),/offline/);
+ assert.equal(issued,0);historyFailed=false;
+ const r=await s.qr('/tmp','https://example.com',async()=>{throw Error('disk unavailable');});
+ assert.equal(r.failed,1);assert.equal(marked,0);
+});

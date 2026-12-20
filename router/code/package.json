@@ -1,6 +1,6 @@
 {
   "name": "anuj-clinic-sync-router",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "mysql2": "^3.26.0",
+    "qrcode": "1.5.4",
     "mssql": "^11.0.0"
   },
   "devDependencies": {
@@ -55,5 +56,6 @@
     "compression": "store"
   }
 }
+
 
 
