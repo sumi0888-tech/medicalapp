@@ -31,7 +31,7 @@ It never modifies clinic databases or installs the generated EXE automatically.
 
 For a private clinic SQL query ZIP, use the same script with `-ClinicSqlZip PATH_TO_PRIVATE_ZIP`. Do not upload a private clinic-specific installer publicly.
 
-The setup is written to `dist/AnujNursingHome-SyncRouter-Setup-0.1.1.exe`.
+The setup is written to `dist/AnujNursingHome-SyncRouter-Setup-0.1.2.exe`.
 The GitHub Windows workflow invokes the same script and smoke-checks installation.
 The installer is unsigned; trusted code signing remains a separate release step.
 Install over the existing version to retain ProgramData/config.json and SQL files.
@@ -87,3 +87,15 @@ Restart the worker after editing SQL files. Existing approved stored-procedure c
 ### Desktop service health
 The Overview tab displays the installed Windows service and the four synchronization streams separately. Green means a recent successful sync, red means a stopped worker or failed sync, and amber means starting, stale or unknown. Failed individual queue events are reported as failures even when the poll itself succeeded. The Restart button stops the one Windows service, waits for it to stop, starts it and checks its state; it does not create a second worker. Service controls require sufficient Windows permissions. In source mode restart the terminal worker manually.
 
+
+## SQL Server Legacy (local Windows Shared Memory)
+For a legacy SQL Server running on the **same Windows computer**, select
+Microsoft SQL Server — Legacy (local Shared Memory). Use the local host name
+or localhost, the database name and the restricted SQL authentication login.
+The native .NET Framework SqlClient helper forces the default local instance
+via LPC, never falls back to network TCP and does not change machine TLS policy.
+Port and local test certificate override are not used. The website API remains HTTPS.
+The one-step build compiles the helper using the x64 .NET Framework compiler
+and bundles it with both the desktop and worker. The same mapping approval and
+parameterized SQL query contracts apply as for the modern adapter. Legacy
+server support is not a security guarantee; plan a supported server migration.

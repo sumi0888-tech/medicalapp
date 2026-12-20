@@ -33,7 +33,7 @@ ipcMain.handle('router:service',async(_,action)=>{
     if(setupBusy)throw Error('Wait for configuration to finish.');
     if(action!=='stop'){
         const cfg=validate(parse('config.json'));
-        if(cfg.provider==='mssql'&&cfg.database.schemaApproved!==true)throw Error('SQL mappings are not approved. Validate them in Connection settings.');
+        if(cfg.provider!=='mysql'&&cfg.database.schemaApproved!==true)throw Error('SQL mappings are not approved. Validate them in Connection settings.');
     }
     return control.run(action);
 });
@@ -55,7 +55,7 @@ ipcMain.handle('router:validate-mapping',async(_,confirmed)=>withSetup(async()=>
     if(confirmed!==true)throw Error('DBA review of the SQL mappings is required.');
     await ensureStopped();
     const current=validate(parse('config.json'));
-    if(current.provider!=='mssql')throw Error('Mapping validation is only for SQL Server.');
+    if(current.provider==='mysql')throw Error('Mapping validation is only for SQL Server.');
     // Fail closed on revalidation: stale approval is not retained.
     const unapproved={...current,database:{...current.database,schemaApproved:false}};
     delete unapproved.database.queryFingerprint;

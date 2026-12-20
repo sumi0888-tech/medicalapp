@@ -1,7 +1,15 @@
 const $=id=>document.getElementById(id),form=$('settings');
 const cards=Array.from(document.querySelectorAll('[data-operation]'));
 let reading=false,actionPending=false,savePending=false,lastService=null;
-function mappingVisibility(){ $('sql-mapping').hidden=form.elements.provider.value!=='mssql'; }
+function mappingVisibility(){
+    const provider=form.elements.provider.value,legacy=provider==='mssql-legacy';
+    $('sql-mapping').hidden=provider==='mysql';
+    $('port-field').hidden=legacy;
+    $('legacy-hint').hidden=!legacy;
+    $('certificate-field').hidden=legacy;
+    form.elements.port.disabled=legacy;
+    if(legacy)form.elements.trustLocalCertificate.checked=false;
+}
 function mappingStatus(approved){ $('mapping-status').textContent=approved?'SQL mappings approved. Changed query files must be revalidated.':'Connection can be saved now. SQL sync is blocked until DBA-approved mappings pass validation.'; }
 function say(id,value,type=''){const el=$(id);el.textContent=value;el.className='action-message '+type;}
 function show(tab){
@@ -24,7 +32,7 @@ function controls(){
 function formatTime(v){const d=new Date(v||'');return Number.isNaN(d.getTime())?'—':d.toLocaleString();}
 function render(r){
     lastService=r.windows;
-    $('provider-label').textContent=r.provider==='mssql'?'SQL Server':r.provider==='mysql'?'MySQL':'Not configured';
+    $('provider-label').textContent=r.provider==='mssql-legacy'?'SQL Server Legacy':r.provider==='mssql'?'SQL Server':r.provider==='mysql'?'MySQL':'Not configured';
     $('configure-banner').hidden=r.configured;
     $('service-banner').dataset.state=r.health.state;
     $('service-title').textContent=r.health.label;
@@ -65,7 +73,7 @@ async function init(){
     }catch{say('message','Unable to read saved configuration.');}
     await refresh();
 }
-form.elements.provider.addEventListener('change',()=>{form.elements.port.value=form.elements.provider.value==='mssql'?1433:3306;mappingVisibility();mappingStatus(false);});
+form.elements.provider.addEventListener('change',()=>{form.elements.port.value=form.elements.provider.value==='mysql'?3306:1433;if(form.elements.provider.value==='mssql-legacy')form.elements.host.value='localhost';mappingVisibility();mappingStatus(false);});
 form.addEventListener('submit',async e=>{
     e.preventDefault();if(savePending)return;savePending=true;$('save').disabled=true;
     say('message','Testing connections…','info');
@@ -73,7 +81,7 @@ form.addEventListener('submit',async e=>{
     try{
         const result=await window.router.save({queryMode:v.queryMode,trustLocalCertificate:form.elements.trustLocalCertificate.checked,provider:v.provider,apiUrl:v.apiUrl,apiKey:v.apiKey,development:form.elements.development.checked,database:{host:v.host,port:v.port,database:v.database,user:v.user,password:v.password}});
         mappingStatus(result.schemaApproved);
-        say('message',result.provider==='mssql'&&!result.schemaApproved?'Connections verified and saved. Validate the SQL mappings before starting the service.':'Connections verified. Settings saved. Restart the service to apply.','success');
+        say('message',result.provider!=='mysql'&&!result.schemaApproved?'Connections verified and saved. Validate the SQL mappings before starting the service.':'Connections verified. Settings saved. Restart the service to apply.','success');
         form.elements.password.value='';form.elements.apiKey.value='';await refresh();
     }catch(err){say('message',err.message);}
     finally{savePending=false;$('save').disabled=false;}

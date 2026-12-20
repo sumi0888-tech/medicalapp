@@ -22,7 +22,7 @@ jobs:
       - name: Clean Windows install smoke check
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/AnujNursingHome-SyncRouter-Setup-0.1.1.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/AnujNursingHome-SyncRouter-Setup-0.1.2.exe | Select-Object -First 1
           if (!$setup) { throw "Setup file missing" }
           $target = "$env:ProgramFiles\Anuj Nursing Home Sync Router"
           $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
@@ -31,6 +31,8 @@ jobs:
           if (!(Test-Path "$target\resources\runtime\node.exe")) { throw "Bundled Node missing" }
           & "$target\resources\runtime\node.exe" --version
           if (!(Test-Path "$target\resources\worker\src\worker.js")) { throw "Worker missing" }
+          if (!(Test-Path "$target\resources\worker\src\legacy-sql-client.exe")) { throw "Legacy SQL helper missing" }
+          if (!(Test-Path "$target\resources\app\src\legacy-sql-client.exe")) { throw "Desktop legacy SQL helper missing" }
           $data = "$env:ProgramData\AnujClinicRouter"
           if (!(Test-Path "$data\sql-queries\patients.sql")) { throw "SQL templates missing" }
           if (!(Test-Path "$data\sql-queries\setup-mapping-tables.sql")) { throw "SQL setup missing" }

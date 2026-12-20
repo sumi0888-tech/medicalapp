@@ -39,8 +39,9 @@
   <div class="page-title"><div><h1>Connection settings</h1><p>Configure the clinic database and website integration.</p></div></div>
   <form id="settings" class="settings-grid">
     <div class="card setting-section"><h2>Local database</h2><div class="field-grid">
-      <label class="full">Database provider<select name="provider"><option value="mysql">MySQL (test clinic)</option><option value="mssql">Microsoft SQL Server</option></select></label>
-      <label>Server / hostname<input name="host" required placeholder="127.0.0.1"></label><label>Port<input name="port" type="number" min="1" max="65535" required></label>
+      <label class="full">Database provider<select name="provider"><option value="mysql">MySQL (test clinic)</option><option value="mssql">Microsoft SQL Server — Modern (TCP)</option><option value="mssql-legacy">Microsoft SQL Server — Legacy (local Shared Memory)</option></select></label>
+      <label>Server / hostname<input name="host" required placeholder="127.0.0.1"></label><label id="port-field">Port<input name="port" type="number" min="1" max="65535" required></label>
+      <p id="legacy-hint" class="full muted" hidden>The legacy driver connects only to the default SQL Server instance on this Windows computer. No TCP port or certificate override is required.</p>
       <label>Database name<input name="database" required></label><label>Username<input name="user" required autocomplete="off"></label>
       <label class="full">Password <input name="password" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing"></label>
       <label class="full check"><input type="checkbox" name="development"><span>Development mode (local test database only)</span></label>
@@ -54,7 +55,7 @@
       <h2>SQL Server mappings</h2>
       <div class="field-grid">
         <label>Mapping mode<select name="queryMode"><option value="files">Editable SQL files</option><option value="procedures">Stored procedures (existing configuration)</option></select></label>
-        <label class="check"><input type="checkbox" name="trustLocalCertificate"><span>Trust local test SQL certificate (development only)</span></label>
+        <label class="check" id="certificate-field"><input type="checkbox" name="trustLocalCertificate"><span>Trust local test SQL certificate (development only)</span></label>
         <p class="full muted" id="mapping-status">Save the connection first. SQL synchronization is blocked until approved queries are validated.</p>
         <label class="full check"><input type="checkbox" id="mapping-confirm"><span>The DBA has tested and approved the read and write SQL mappings on a test database.</span></label>
         <div class="full actions"><button type="button" class="btn secondary" id="open-queries">Open SQL query folder</button><button type="button" class="btn secondary" id="validate-mapping">Validate approved mappings</button></div>

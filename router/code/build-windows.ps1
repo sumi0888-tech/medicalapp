@@ -81,6 +81,13 @@ try {
     Copy-Item -LiteralPath $node -Destination 'installer/runtime/node.exe'
     Invoke-WebRequest -Uri 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe' -OutFile 'installer/runtime/AnujClinicSyncRouter.exe' -UseBasicParsing
     Copy-Item -LiteralPath 'installer/AnujClinicSyncRouter.xml' -Destination 'installer/runtime/'
+    # Compile the native Shared Memory helper against the Windows .NET Framework.
+    $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    if (!(Test-Path -LiteralPath $csc)) { throw '64-bit .NET Framework compiler missing; install/repair .NET Framework 4.8 on the build PC.' }
+    $nativeHelper=Join-Path $PSScriptRoot 'installer/runtime/legacy-sql-client.exe'
+    Run-Checked $csc @('/nologo','/target:exe','/platform:x64','/optimize+','/reference:System.Data.dll','/reference:System.Web.Extensions.dll',"/out:$nativeHelper",'src/legacy-sql-client.cs')
+    if (!(Test-Path -LiteralPath $nativeHelper)) { throw 'Legacy SQL helper compilation failed.' }
+
     Copy-Item -LiteralPath package.json -Destination 'installer/worker-deps/package.json'
     if (Test-Path package-lock.json) { Copy-Item package-lock.json installer/worker-deps/ }
     Run-Checked $npm @('install','--omit=dev','--ignore-scripts','--no-audit','--no-fund','--prefix','installer/worker-deps')
@@ -93,6 +100,8 @@ try {
     Copy-Item -LiteralPath package.json -Destination "$app/package.json"
     Copy-Tree 'installer/worker-deps/node_modules' "$app/node_modules"
     Copy-Tree 'src' "$worker/src"
+    Copy-Item -LiteralPath $nativeHelper -Destination "$app/src/legacy-sql-client.exe" -Force
+    Copy-Item -LiteralPath $nativeHelper -Destination "$worker/src/legacy-sql-client.exe" -Force
     Copy-Tree 'installer/worker-deps/node_modules' "$worker/node_modules"
     Copy-Tree 'installer/runtime' 'installer/stage/resources/runtime'
     Copy-Tree 'sql-queries' 'installer/stage/resources/sql-queries'
@@ -115,7 +124,7 @@ try {
     $setup=Join-Path $PSScriptRoot "dist/AnujNursingHome-SyncRouter-Setup-$version.exe"
     if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup -Force }
     Write-Host '[5/5] Compiling installable EXE...' -ForegroundColor Cyan
-    Run-Checked $nsis @('/V2',"/DROUTER_VERSION=$version",'installer/direct.nsi')
+    Run-Checked $nsis @('/V3',"/DROUTER_VERSION=$version",'installer/direct.nsi')
     if (!(Test-Path -LiteralPath $setup)) { throw 'Installer was not generated.' }
     Get-FileHash -LiteralPath $setup -Algorithm SHA256 | Format-List
     Write-Host "Installer built: $setup" -ForegroundColor Green
