@@ -84,8 +84,9 @@ try {
     # Compile the native Shared Memory helper against the Windows .NET Framework.
     $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (!(Test-Path -LiteralPath $csc)) { throw '64-bit .NET Framework compiler missing; install/repair .NET Framework 4.8 on the build PC.' }
-    $nativeHelper=Join-Path $PSScriptRoot 'installer/runtime/legacy-sql-client.exe'
-    Run-Checked $csc @('/nologo','/target:exe','/platform:x64','/optimize+','/reference:System.Data.dll','/reference:System.Web.Extensions.dll',"/out:$nativeHelper",'src/legacy-sql-client.cs')
+    $nativeHelper=Join-Path $PSScriptRoot 'installer\runtime\legacy-sql-client.exe'
+    $nativeSource=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'src\legacy-sql-client.cs') -ErrorAction Stop).Path
+    Run-Checked $csc @('/nologo','/target:exe','/platform:x64','/optimize+','/reference:System.Data.dll','/reference:System.Web.Extensions.dll',"/out:$nativeHelper",$nativeSource)
     if (!(Test-Path -LiteralPath $nativeHelper)) { throw 'Legacy SQL helper compilation failed.' }
 
     Copy-Item -LiteralPath package.json -Destination 'installer/worker-deps/package.json'
