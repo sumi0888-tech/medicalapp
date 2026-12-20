@@ -1,22 +1,32 @@
 <?php
 function syncClinicAppointment(array $v): void {
-    if(($v['clinic_provider']??null)!=='mssql')throw new RuntimeException('Invalid history provider');
+    if(($v['appointment_source']??'CLINIC')!=='CLINIC'||($v['clinic_provider']??null)!=='mssql')throw new RuntimeException('Invalid history provider');
+    $provider='mssql';
     $key=syncClinicIdentifier($v['clinic_appointment_id']??null);
-    $patient=one('SELECT internal_id FROM patients WHERE clinic_patient_id=?',[syncClinicIdentifier($v['clinic_patient_id']??null)]);
-    $doctor=one('SELECT internal_id FROM doctors WHERE clinic_doctor_id=?',[syncClinicIdentifier($v['clinic_doctor_id']??null)]);
+    $cp=syncClinicIdentifier($v['clinic_patient_id']??null);
+    $cd=syncClinicIdentifier($v['clinic_doctor_id']??null);
+    $patient=one('SELECT id,internal_id FROM patients WHERE clinic_patient_id=?',[$cp]);
+    $doctor=one('SELECT id,internal_id FROM doctors WHERE clinic_doctor_id=?',[$cd]);
     $date=$v['visit_date']??'';
     $token=filter_var($v['token']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
     if(!$key||!$patient||!$doctor||!$token||!is_string($date)||!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$date,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1]))throw new RuntimeException('Invalid clinic appointment history');
-    $booking=null;
     if(!empty($v['web_booking_id'])){
-        $booking=one("SELECT internal_id FROM appointments WHERE id=? AND patient_internal_id=? AND doctor_internal_id=? AND visit_date=? AND token=? AND (clinic_provider='mssql' OR (clinic_provider IS NULL AND clinic_id=id))",[$v['web_booking_id'],$patient['internal_id'],$doctor['internal_id'],$date,$token]);
-        // During the small window before the web ACK, avoid showing a duplicate.
-        if(!$booking&&one('SELECT id FROM appointments WHERE id=?',[$v['web_booking_id']]))return;
+        $booking=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[syncClinicIdentifier($v['web_booking_id'])]);
+        if($booking){
+            // Do not create a duplicate while an online booking is awaiting ACK.
+            if($booking['appointment_source']!=='ONLINE'||$booking['patient_id']!==$patient['id']||$booking['doctor_id']!==$doctor['id']||$booking['visit_date']!==$date)throw new RuntimeException('Conflicting mapped booking');
+            if($booking['token']!==null&&(int)$booking['token']!==$token)throw new RuntimeException('Conflicting mapped token');
+            if($booking['clinic_provider']!==null&&$booking['clinic_provider']!==$provider)throw new RuntimeException('Conflicting mapped provider');
+            return;
+        }
+        // A stale mapping after a web reset is imported as clinic history.
     }
-    $old=one("SELECT patient_internal_id,doctor_internal_id,appointment_internal_id FROM clinic_appointments WHERE clinic_provider='mssql' AND clinic_appointment_id=? FOR UPDATE",[$key]);
-    if($old&&((string)$old['patient_internal_id']!==(string)$patient['internal_id']||(string)$old['doctor_internal_id']!==(string)$doctor['internal_id']||($booking&&$old['appointment_internal_id']!==null&&(string)$old['appointment_internal_id']!==(string)$booking['internal_id'])))throw new RuntimeException('Conflicting history identity');
-    q("INSERT INTO clinic_appointments(clinic_provider,clinic_appointment_id,patient_internal_id,doctor_internal_id,visit_date,token,appointment_internal_id) VALUES('mssql',?,?,?,?,?,?) ON DUPLICATE KEY UPDATE appointment_internal_id=COALESCE(appointment_internal_id,VALUES(appointment_internal_id))",[$key,$patient['internal_id'],$doctor['internal_id'],$date,$token,$booking['internal_id']??null]);
-}
-function patientClinicAppointments(string $id):array {
-    return q('SELECT h.visit_date,h.token,d.name AS doctor_name FROM clinic_appointments h JOIN patients p ON p.internal_id=h.patient_internal_id JOIN doctors d ON d.internal_id=h.doctor_internal_id WHERE p.id=? AND h.appointment_internal_id IS NULL ORDER BY h.visit_date DESC,h.token DESC LIMIT 500',[$id])->fetchAll();
+    $old=one('SELECT * FROM appointments WHERE clinic_provider=? AND clinic_appointment_id=? FOR UPDATE',[$provider,$key]);
+    if($old){
+        if($old['patient_id']!==$patient['id']||$old['doctor_id']!==$doctor['id']||$old['visit_date']!==$date||(int)$old['token']!==$token)throw new RuntimeException('Conflicting history identity');
+        return; // preserve any verified status, billing and online booking data
+    }
+    $id='clinic-'.substr(hash('sha256',$provider.':'.$key),0,57);
+    q("INSERT INTO appointments(id,patient_id,doctor_id,visit_date,amount_paise,status,payment_status,clinic_id,token,patient_internal_id,doctor_internal_id,clinic_patient_id,clinic_doctor_id,clinic_appointment_id,clinic_provider,appointment_source)
+      VALUES(?,?,?,?,NULL,'CLINIC_RECORDED','UNKNOWN',?,?,?,?,?,?,?,?,'CLINIC')",[$id,$patient['id'],$doctor['id'],$date,$key,$token,$patient['internal_id'],$doctor['internal_id'],$cp,$cd,$key,$provider]);
 }

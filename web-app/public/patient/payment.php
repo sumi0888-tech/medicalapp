@@ -2,7 +2,7 @@
 require __DIR__.'/../includes/common.php';
 $patient=signedInPatient();$prefix='../';$title='Complete payment';$area='patient';
 $a=patientAppointment($_GET['id']??'',$patient['id']);
-if($a&&$a['status']!=='PAYMENT_PENDING'){header('Location: appointment.php?id='.rawurlencode($a['id']));exit;}
+if($a&&($a['appointment_source']!=='ONLINE'||$a['status']!=='PAYMENT_PENDING')){header('Location: appointment.php?id='.rawurlencode($a['id']));exit;}
 include __DIR__.'/../../private/views/header.php';
 include __DIR__.'/../../private/views/sidebar.php';
 ?>
@@ -56,3 +56,4 @@ include __DIR__.'/../../private/views/sidebar.php';
   <a class="portal-link checkout-back" href="appointment.php?id=<?= e($a['id']) ?>">← Back to appointment</a>
 </div>
 <?php endif; include __DIR__.'/../../private/views/workspace-end.php'; ?>
+

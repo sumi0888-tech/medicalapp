@@ -42,3 +42,12 @@ No existing appointment or payment IDs are changed. Restore backup on DDL error.
 full QR login PHP; no existing patient IDs or QR keys change. QR browser
 credentials are stored as hashes; logout deletes the session and key rotation
 revokes the old browser sessions. Regular login timeout is unchanged.
+
+009: Unified history and QR. Run this single migration directly after 006,
+007 or 008. Fresh initial schemas include 009; new deployments do not need
+007 or 008 separately. Adds appointment_source default ONLINE. CLINIC history
+uses existing appointments table, unknown amount/payment and no active online
+slot, and is never sent to the clinic as a web booking. Explicitly mapped
+legacy history is not duplicated. The unused legacy clinic_appointments table
+is retained if present so the DBA can verify migration against a backup
+before dropping it manually. Back up and pause all writes before applying.

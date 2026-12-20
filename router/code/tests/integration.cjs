@@ -75,8 +75,21 @@ function browser(area='patient'){let cookie='',csrf='';return async function web
  const mappedHistory={...history,clinic_appointment_id:'mapped-history',visit_date:date,token:1,web_booking_id:sqlBooking.id};
  await api.request('push',{clinic_appointments:[history,mappedHistory]});
  await api.request('push',{clinic_appointments:[history,mappedHistory]});
- const [[n]]=await repo.pool.query("SELECT COUNT(*) AS n FROM medical_web.clinic_appointments WHERE clinic_appointment_id='901-2026-01-01-9-901001'");
+ const [[n]]=await repo.pool.query("SELECT COUNT(*) AS n FROM medical_web.appointments WHERE clinic_appointment_id='901-2026-01-01-9-901001'");
  assert.equal(Number(n.n),1);
+ const [[h]]=await repo.pool.query("SELECT id,appointment_source,amount_paise,status,payment_status,active_slot FROM medical_web.appointments WHERE clinic_appointment_id='901-2026-01-01-9-901001'");
+ assert.equal(h.appointment_source,'CLINIC');assert.equal(h.amount_paise,null);assert.equal(h.status,'CLINIC_RECORDED');assert.equal(h.payment_status,'UNKNOWN');assert.equal(h.active_slot,null);
+ const [[mappedCount]]=await repo.pool.query("SELECT COUNT(*) AS n FROM medical_web.appointments WHERE clinic_appointment_id='mapped-history'");assert.equal(Number(mappedCount.n),0);
+ const historyState=await sqlWeb('state');const historyRow=historyState.appointments.find(x=>x.id===h.id);
+ assert.equal(historyRow.source,'Clinic');assert.equal(historyRow.amount,null);assert.equal(historyRow.payment,'Not recorded');
+ await sqlWeb('payment-order',{id:h.id},409);await sqlWeb('cancel',{id:h.id},409);
+ assert.ok(!(await api.request('pull')).some(e=>e.payload.id===h.id),'clinic history must never enter online outbox');
+ // Same patient/doctor/date, distinct token: imported history can coexist
+ // with the original online booking and does not take an online active slot.
+ await api.request('push',{clinic_appointments:[{...history,clinic_appointment_id:'same-day-local',visit_date:date,token:2}]});
+ const [[sameDay]]=await repo.pool.query("SELECT COUNT(*) AS n FROM medical_web.appointments WHERE clinic_appointment_id='same-day-local' AND active_slot IS NULL");assert.equal(Number(sameDay.n),1);
+ await assert.rejects(api.request('push',{clinic_appointments:[{...history,token:10}]}),/Sync API/);
+
  const token=require('node:crypto').randomBytes(32).toString('hex'),digest=require('node:crypto').createHash('sha256').update(token).digest('hex');
  const qrRequest={clinic_patient_id:'901001',registration_no:'901001',phone:'9000000123',qr_key:digest};
  await assert.rejects(api.request('issue-patient-qr',qrRequest),/Sync API/);

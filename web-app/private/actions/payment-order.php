@@ -2,7 +2,7 @@
 if($op==='payment-order'){
  $pid=patient();
 $aid=$v['id']??'';
-$a=one("SELECT * FROM appointments WHERE id=? AND patient_id=? AND status='PAYMENT_PENDING'",[$aid,$pid]);
+$a=one("SELECT * FROM appointments WHERE id=? AND patient_id=? AND appointment_source='ONLINE' AND status='PAYMENT_PENDING'",[$aid,$pid]);
 if(!$a)fail('Booking not payable',409);
 
  if(!envv('RAZORPAY_KEY_ID')&&envv('APP_ENV')==='development')respond(['test'=>true]);
@@ -16,3 +16,4 @@ $o=['id'=>$r['id'],'amount_paise'=>$a['amount_paise']];
  respond(['key'=>envv('RAZORPAY_KEY_ID'),'order_id'=>$o['id'],'amount'=>(int)$o['amount_paise'],'currency'=>'INR','booking_reference'=>$aid]);
 
 }
+

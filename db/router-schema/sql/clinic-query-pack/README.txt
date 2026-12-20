@@ -1,4 +1,4 @@
-Clinic SQL Server 2008 query pack — Router 0.1.10.
+Clinic SQL Server 2008 query pack — Router 0.1.11.
 Candidate mappings, NOT a production database test result.
 
 1. Restore a copy of Anuj as Anuj_RouterTest. Run setup-mapping-tables.sql on that copy if needed.
@@ -13,7 +13,7 @@ Candidate mappings, NOT a production database test result.
    The copy must be isolated from production and no other router may use it.
 4. DBA must also verify doctor and patient master read results, date/age formatting,
    local reception allocation, refund eligibility/accounting and permissions.
-5. After approved testing, deploy the PHP 0.1.10 changes, install router 0.1.10,
+5. After approved testing, deploy the PHP 0.1.11 changes, install router 0.1.11,
    stop the Windows service, back up its existing ProgramData sql-queries folder,
    and copy the approved active query files into it. Installer preserves existing files.
    Use the Connection settings checkbox and Validate approved mappings;
@@ -55,7 +55,7 @@ Candidate mappings, NOT a production database test result.
     historical records remain NULL unless an exact web payment mapping exists.
     Deploy web migration 006 and PHP before starting the updated router.
 
-11. QR and clinic appointment history: apply web migrations 007 and 008.
+11. QR and clinic appointment history: apply web migration 009 (after 006).
     Run setup-qr.sql as DBA on a restored clinic test database first, then the
     approved clinic database. Verify restricted clinic_router permissions.
     QR generation starts paused. Use Run test with 5 (or a count from 1 to 100)
@@ -75,3 +75,6 @@ Candidate mappings, NOT a production database test result.
     Grant the Windows service account write access to the selected QR folder.
     Back up images and SQL mappings. Installer upgrades exact bundled queries;
     customized versions require manual review. Validate changed mappings.
+
+Web deployment: apply 009-unified-appointments-qr.sql before the updated web code. Historical appointments are stored in the existing appointments table (source CLINIC); the SQL Server queries and local QR fields are unchanged.
+

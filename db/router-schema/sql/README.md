@@ -54,7 +54,7 @@ remain independent clinic payment records. No payment history is read unless
 the private query is installed and the changed file mappings revalidated.
 
 
-## Optional clinic appointment history and QR (0.1.10)
+## Optional clinic appointment history and QR (0.1.11)
 Editable file mode. clinicAppointmentHistory accepts a comma-delimited list
 of validated numeric registration IDs. qrPending and qrKeyPending accept
 after_registration and return up to 100 ordered unique patient records.
@@ -84,3 +84,6 @@ Set-Location .\router\code
 
 The generic build remains available without clinic mappings; custom approved
 query packs can still be supplied explicitly.
+
+Web deployment: apply 009-unified-appointments-qr.sql before the updated web code. Historical appointments are stored in the existing appointments table (source CLINIC); the SQL Server queries and local QR fields are unchanged.
+

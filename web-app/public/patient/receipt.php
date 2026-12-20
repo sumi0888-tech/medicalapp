@@ -3,7 +3,7 @@ require __DIR__.'/../includes/common.php';
 require_once __DIR__.'/../../private/views/receipt-pdf.php';
 $patient=signedInPatient();
 $a=patientAppointment($_GET['id']??'',$patient['id']);
-$available=$a&&in_array($a['payment_status'],['PAID','NOT_REQUIRED','REFUND_PENDING','REFUNDED'],true);
+$available=$a&&$a['appointment_source']==='ONLINE'&&in_array($a['payment_status'],['PAID','NOT_REQUIRED','REFUND_PENDING','REFUNDED'],true);
 $pdf=null;$rows=[];$test=envv('APP_ENV')==='development';
 if($available){
     $payment=cleanAppointment($a)['payment'];
@@ -54,3 +54,4 @@ include __DIR__.'/../../private/views/sidebar.php';
     <a class="portal-link" href="appointment.php?id=<?= e($a['id']) ?>">← Back to appointment</a>
 </div>
 <?php endif; include __DIR__.'/../../private/views/workspace-end.php'; ?>
+

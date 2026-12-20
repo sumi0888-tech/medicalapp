@@ -8,7 +8,7 @@ if($op==='pull'){
     respond(array_map(function($r){
         $r['payload']=json_decode($r['payload'],true,512,JSON_THROW_ON_ERROR);
         if(in_array($r['kind'],['appointment','cancel'],true)){
-            $a=one('SELECT patient_id,doctor_id,clinic_appointment_id,clinic_provider FROM appointments WHERE id=?',[$r['payload']['id']]);
+            $a=one('SELECT patient_id,doctor_id,clinic_appointment_id,clinic_provider FROM appointments WHERE id=? AND appointment_source=\'ONLINE\'',[$r['payload']['id']]);
             if(!$a)throw new RuntimeException('Appointment missing');
             $r['payload']=array_merge($r['payload'],$a,appointmentClinicIdentifiers($a['patient_id'],$a['doctor_id']));
         }
@@ -45,7 +45,7 @@ if($op==='ack'){q('UPDATE outbox SET acked_at=UTC_TIMESTAMP() WHERE event_id=?',
 if($op==='update-token'){
     tx(function()use($v){
         $a=one('SELECT * FROM appointments WHERE id=? FOR UPDATE',[$v['id']??'']);
-        if(!$a||!in_array($a['status'],['AWAITING_SYNC','CONFIRMED','CANCELLATION_REQUESTED']))throw new RuntimeException('Invalid appointment');
+        if(!$a||$a['appointment_source']!=='ONLINE'||!in_array($a['status'],['AWAITING_SYNC','CONFIRMED','CANCELLATION_REQUESTED']))throw new RuntimeException('Invalid appointment');
         $token=filter_var($v['token']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         $clinic=syncClinicIdentifier($v['clinic_appointment_id']??$v['clinic_id']??null);
         $legacy=syncClinicIdentifier($v['clinic_id']??$clinic);
@@ -140,7 +140,7 @@ if($op==='push'){
         foreach($v['patients']??[] as $p)syncPatientMaster($p);
         foreach($v['doctors']??[] as $d)syncDoctorMaster($d);
         foreach($v['appointments']??[] as $a)syncAppointmentStatus($a);
-        $history=$v['clinic_appointments']??[];
+        $history=$v['clinic_appointment_history']??$v['clinic_appointments']??[]; // support older routers
         if(!is_array($history)||count($history)>250)throw new RuntimeException('Invalid clinic appointment batch');
         foreach($history as $a)syncClinicAppointment($a);
         $checked=$v['history_synced_patient_ids']??[];

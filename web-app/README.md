@@ -75,9 +75,9 @@ Older transactions retain known booking/order IDs; unknown metadata remains NULL
 The SQL Server paymentHistory.sql query is optional and requires approval.
 
 
-## Clinic appointment history and patient QR (007)
-Apply 007-clinic-appointments-qr.sql after 006; fresh schemas include it.
-Clinic history is separate from online booking records. It uses explicit
+## Unified clinic appointment history and patient QR (009)
+Apply 009-unified-appointments-qr.sql directly after 006, 007 or 008. Fresh schemas already include it. Do not create the old clinic_appointments table on new deployments. Existing legacy rows are copied into appointments and the legacy table can be removed after DBA verification.
+Both clinic history and online bookings use appointments and explicit
 clinic patient/doctor IDs and stable source identities; mapped web bookings
 are not shown twice. Unmapped legacy records do not claim a completion or
 payment status. Only uniquely recognized clinic doctor names are included.
@@ -86,7 +86,7 @@ activation. QR codes are generated on the Windows router, not the website.
 They contain a random 256-bit credential in a URL fragment; the web
 patients.qr_key column stores only its SHA-256 digest. Scanning creates a
 full patient login without OTP, redirecting to the existing appointments.php.
-Apply migration 008 before deployment. A separate persistent browser credential
+Apply migration 009 before deployment. A separate persistent browser credential
 is stored as a digest; there is no application idle timeout for QR login. Its
 365-day browser cookie is renewed on use and sign-out removes the session.
 Regenerating a QR invalidates previous QR-authenticated browser sessions.
@@ -95,3 +95,5 @@ QRs and files, and revoke a lost QR by clearing qr_key and resetting the local
 QR flag for that patient before regeneration. No plaintext token/phone or
 registration is included in the URL query. Use HTTPS; never log QR content.
 
+
+Clinic-originated rows have appointment_source=CLINIC, status=CLINIC_RECORDED, payment_status=UNKNOWN and amount_paise=NULL until trustworthy facts are available. They never enter the online payment, cancellation or outbox flow. Existing online bookings retain appointment_source=ONLINE and all payment and slot constraints.

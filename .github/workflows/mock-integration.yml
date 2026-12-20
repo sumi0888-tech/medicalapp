@@ -47,6 +47,15 @@ jobs:
           mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/007-clinic-appointments-qr.sql
           test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM patients WHERE qr_key IS NOT NULL")" = 0
           mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/008-persistent-qr-login.sql
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test -e "INSERT INTO clinic_appointments(clinic_provider,clinic_appointment_id,patient_internal_id,doctor_internal_id,visit_date,token,appointment_internal_id) SELECT 'mssql','legacy-local-history',patient_internal_id,doctor_internal_id,visit_date,2,NULL FROM appointments WHERE id='BOOK0002'; INSERT INTO clinic_appointments(clinic_provider,clinic_appointment_id,patient_internal_id,doctor_internal_id,visit_date,token,appointment_internal_id) SELECT 'mssql','legacy-mapped-history',patient_internal_id,doctor_internal_id,visit_date,1,internal_id FROM appointments WHERE id='BOOK0002';"
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/009-unified-appointments-qr.sql
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments WHERE clinic_appointment_id='legacy-local-history' AND appointment_source='CLINIC' AND active_slot IS NULL AND amount_paise IS NULL AND payment_status='UNKNOWN'")" = 1
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments WHERE clinic_appointment_id='legacy-mapped-history'")" = 0
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments WHERE id='BOOK0002' AND appointment_source='ONLINE' AND payment_status='PAID'")" = 1
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_upgrade_test < db/web-mysql-schema/updates/009-unified-appointments-qr.sql
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_upgrade_test -e "SELECT COUNT(*) FROM appointments WHERE clinic_appointment_id='legacy-local-history'")" = 1
+          mysql -h127.0.0.1 -uroot -ptest-only-password medical_web < db/web-mysql-schema/updates/009-unified-appointments-qr.sql
+          test "$(mysql -h127.0.0.1 -uroot -ptest-only-password -N medical_web -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='clinic_appointments'")" = 0
       - run: npm install --omit=dev
         working-directory: router/code
       - run: npm test

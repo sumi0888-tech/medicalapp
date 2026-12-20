@@ -48,7 +48,7 @@ class Synchronizer{
  async pushClinicHistory(patients){
    if(!this.repository.hasClinicHistory?.()||!patients.length)return;
    const records=await this.repository.clinicHistory(patients);
-   for(let i=0;i<records.length;i+=250)await this.api.request('push',{clinic_appointments:records.slice(i,i+250)});
+   for(let i=0;i<records.length;i+=250)await this.api.request('push',{clinic_appointments:records.slice(i,i+250).map(row=>({...row,appointment_source:"CLINIC"}))});
    await this.api.request('push',{history_synced_patient_ids:patients.map(p=>p.clinic_patient_id)});
  }
  async syncQRKey(p,hash){
@@ -102,6 +102,7 @@ class Synchronizer{
  async heartbeat(){await this.api.request('heartbeat',{});}
 }
 module.exports={Api,Synchronizer};
+
 
 
 

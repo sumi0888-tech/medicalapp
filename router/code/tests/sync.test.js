@@ -74,7 +74,7 @@ test('QR is issued only after patient and history sync; marks only written image
   clinicHistory:async()=>[{clinic_appointment_id:'historic-1'}],qrMark:async(patient,file,hash)=>{assert.equal(file,'12.png');assert.equal(hash,digest);calls.push('mark');},qrKeyAck:async()=>calls.push('ack'),
   qrProgress:async()=>({total:1,completed:1})};
  let digest;
- const api={request:async(op,body)=>{if(op==='push'){calls.push(Object.keys(body)[0]);return true;}
+ const api={request:async(op,body)=>{if(op==='push'){if(body.clinic_appointments)assert.equal(body.clinic_appointments[0].appointment_source,'CLINIC');calls.push(Object.keys(body)[0]);return true;}
   assert.equal(op,'issue-patient-qr');assert.equal(body.qr_key,digest);assert.match(digest,/^[a-f0-9]{64}$/);calls.push('issue');return {accepted:true};}};
  const sync=new Synchronizer(repo,api,()=>{});
  const result=await sync.qr('/tmp/qr','https://example.com/sync',async(dir,reg,token)=>{

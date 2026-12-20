@@ -9,7 +9,7 @@ if(!in_array($date,[date('Y-m-d'),date('Y-m-d',strtotime('+1 day'))],true))fail(
 if(!$d)fail('Doctor unavailable');
 foreach(json_decode($d['details'],true)['off']??[] as $off)if($off['date']===$date)fail('Doctor unavailable');
 
- $origin=one("SELECT id FROM appointments WHERE patient_id=? AND doctor_id=? AND payment_status='PAID' AND status IN ('CONFIRMED','COMPLETED') AND visit_date BETWEEN DATE_SUB(?, INTERVAL 4 DAY) AND ? ORDER BY visit_date DESC LIMIT 1",[$pid,$doctor,$date,$date]);
+ $origin=one("SELECT id FROM appointments WHERE patient_id=? AND doctor_id=? AND appointment_source='ONLINE' AND payment_status='PAID' AND status IN ('CONFIRMED','COMPLETED') AND visit_date BETWEEN DATE_SUB(?, INTERVAL 4 DAY) AND ? ORDER BY visit_date DESC LIMIT 1",[$pid,$doctor,$date,$date]);
 $amount=$origin?0:(int)$d['fee_paise'];
 $aid=bookingId();
 
@@ -26,3 +26,4 @@ throw $e;
 }respond(cleanAppointment(one('SELECT * FROM appointments WHERE id=?',[$aid])),201);
 
 }
+
