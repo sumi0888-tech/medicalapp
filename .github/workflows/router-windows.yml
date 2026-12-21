@@ -8,6 +8,10 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, x86]
     defaults:
       run:
         working-directory: router/code
@@ -18,18 +22,23 @@ jobs:
           node-version: 22
       - name: Build using the local one-command script
         shell: pwsh
-        run: ./build-windows.ps1
+        run: ./build-windows.ps1 -Architecture ${{ matrix.architecture }}
       - name: Clean Windows install smoke check
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/AnujNursingHome-SyncRouter-Setup-0.1.6.exe | Select-Object -First 1
-          if (!$setup) { throw "Setup file missing" }
-          $target = "$env:ProgramFiles\Anuj Nursing Home Sync Router"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $arch = "${{ matrix.architecture }}"
+          $suffix = if ($arch -eq 'x86') { '-x86' } else { '' }
+          $setup = Get-Item "dist/AnujNursingHome-SyncRouter-Setup-$version$suffix.exe" -ErrorAction Stop
+          $programFiles = if ($arch -eq 'x86') { ${env:ProgramFiles(x86)} } else { $env:ProgramFiles }
+          $target = "$programFiles\Anuj Nursing Home Sync Router"
           $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Installer exited $($proc.ExitCode)" }
           Get-Service AnujClinicSyncRouter -ErrorAction Stop
           if (!(Test-Path "$target\resources\runtime\node.exe")) { throw "Bundled Node missing" }
-          & "$target\resources\runtime\node.exe" --version
+          $expected = if ($arch -eq 'x86') { 'ia32' } else { 'x64' }
+          $actual = & "$target\resources\runtime\node.exe" -p 'process.arch'
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) { throw "Incorrect bundled Node architecture: $actual" }
           if (!(Test-Path "$target\resources\worker\src\worker.js")) { throw "Worker missing" }
           if (!(Test-Path "$target\resources\worker\src\legacy-sql-client.exe")) { throw "Legacy SQL helper missing" }
           if (!(Test-Path "$target\resources\app\src\legacy-sql-client.exe")) { throw "Desktop legacy SQL helper missing" }
@@ -40,7 +49,7 @@ jobs:
           Get-FileHash $setup.FullName -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
-          name: AnujNursingHome-SyncRouter-Windows
+          name: AnujNursingHome-SyncRouter-Windows-${{ matrix.architecture }}
           path: router/code/dist/*.exe
 
 

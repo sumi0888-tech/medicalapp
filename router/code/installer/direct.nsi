@@ -3,8 +3,21 @@ Name "Anuj Nursing Home Sync Router"
 !ifndef ROUTER_VERSION
  !define ROUTER_VERSION "0.1.7"
 !endif
-OutFile "..\dist\AnujNursingHome-SyncRouter-Setup-${ROUTER_VERSION}.exe"
-InstallDir "$PROGRAMFILES64\Anuj Nursing Home Sync Router"
+!include "LogicLib.nsh"
+!include "x64.nsh"
+!ifdef ROUTER_X86
+ OutFile "..\dist\AnujNursingHome-SyncRouter-Setup-${ROUTER_VERSION}-x86.exe"
+ InstallDir "$PROGRAMFILES32\Anuj Nursing Home Sync Router"
+!else
+ OutFile "..\dist\AnujNursingHome-SyncRouter-Setup-${ROUTER_VERSION}.exe"
+ InstallDir "$PROGRAMFILES64\Anuj Nursing Home Sync Router"
+ Function .onInit
+  ${IfNot} ${RunningX64}
+   MessageBox MB_OK|MB_ICONSTOP "This is the 64-bit installer. Use the x86 installer on 32-bit Windows."
+   Abort
+  ${EndIf}
+ FunctionEnd
+!endif
 RequestExecutionLevel admin
 SetCompress off
 ShowInstDetails show

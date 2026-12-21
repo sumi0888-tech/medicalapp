@@ -111,3 +111,15 @@ and booking events with a different known provider are retained rather than
 written into the wrong clinic database. Apply hosted schema change 005 and
 deploy PHP before updating the Windows router. Existing approved private SQL pack
 v0.1.6 is compatible; no new local SQL schema or query changes are needed.
+
+## 32-bit Windows 10 installer
+
+Build on a Windows x64 development PC with Node 22+ and NSIS. To package x86,
+run `./build-windows.ps1 -Architecture x86 -ClinicSqlZip PATH_TO_SQL_ZIP`.
+This bundles official Node 22 x86, Electron ia32, WinSW x86 and the x86 .NET
+Framework SQL helper. The default remains x64. The x86 setup filename ends in
+`-x86.exe`; both variants share the same service and ProgramData settings, so
+do not install or run both on one computer. Uninstall the other architecture
+before switching, retaining backed-up settings. Windows 7/8/8.1 are not supported.
+The target needs Windows 10 x86 and .NET Framework 4.8. Test on the actual 32-bit
+clinic PC before production use; a Windows x64 CI smoke test uses WOW64 only.
