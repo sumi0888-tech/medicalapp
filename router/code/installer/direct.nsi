@@ -1,5 +1,7 @@
 Unicode true
 Name "Anuj Nursing Home Sync Router"
+Icon "..\desktop\logo.ico"
+UninstallIcon "..\desktop\logo.ico"
 !ifndef ROUTER_VERSION
  !define ROUTER_VERSION "0.1.7"
 !endif
@@ -60,7 +62,7 @@ Section "Install"
  Pop $1
  StrCmp $0 "0" +2
  Abort "Unable to install Windows background service."
- CreateShortcut "$DESKTOP\Anuj Clinic Sync Router.lnk" "$INSTDIR\electron.exe"
+ CreateShortcut "$DESKTOP\Anuj Clinic Sync Router.lnk" "$INSTDIR\electron.exe" "" "$INSTDIR\resources\app\desktop\logo.ico"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\AnujClinicRouter" "DisplayName" "Anuj Nursing Home Sync Router"
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\AnujClinicRouter" "DisplayVersion" "${ROUTER_VERSION}"
