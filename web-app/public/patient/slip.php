@@ -10,7 +10,7 @@ include __DIR__.'/../../private/views/sidebar.php';
 <div class="card empty-state">Official clinic token is not available.</div>
 <?php else: ?>
 <article class="receipt portal-receipt">
-<header class="receipt-brand"><img class="receipt-logo" src="<?= e($prefix) ?>images/logo.webp" width="56" height="56" alt=""><div><strong>ANUJ NURSING HOME</strong><span>Pilibhit, Uttar Pradesh</span></div></header>
+<header class="receipt-brand"><img class="receipt-logo" src="<?= e($prefix) ?>images/logo.webp?v=teal1" width="56" height="56" alt=""><div><strong>ANUJ NURSING HOME</strong><span>Pilibhit, Uttar Pradesh</span></div></header>
 <div class="receipt-title"><div><h2>Appointment slip</h2><span class="portal-label">Booking <?= e($a['id']) ?></span></div><span class="badge success"><?= e(status($a)) ?></span></div>
 <div class="queue-number assigned"><span>Your clinic token</span><strong><?= e($a['token']) ?></strong><small>Assigned by clinic</small></div>
 <dl class="receipt-fields"><div><dt>Patient</dt><dd><?= e($patient['name']) ?></dd></div><div><dt>Registration no.</dt><dd><?= e($patient['registration']??'Pending') ?></dd></div><div><dt>Doctor</dt><dd><?= e($a['doctor_name']) ?></dd></div><div><dt>Appointment date</dt><dd><?= e(portalDate($a['visit_date'])) ?></dd></div></dl>
