@@ -1,95 +1,22 @@
-/* Shared clinic identity. Loaded after public and portal styles. */
-.site-header { position:relative; z-index:20; background:#fff; max-width:1200px; }
-.site-header .top { padding:18px 0; gap:24px; }
-.site-header .logo, footer .footer-grid .logo { display:inline-flex; align-items:center; gap:12px; min-width:0; }
-.site-header .logo { flex:0 1 auto; font-size:clamp(20px,2.1vw,27px); color:#223845; }
+/* Logo and wordmark only: the original template owns all other styling. */
+.site-header .logo, footer .footer-grid .logo { display:inline-flex; align-items:center; gap:10px; min-width:0; }
+.site-header .logo { font-size:24px; }
 .hospital-logo { width:72px; height:72px; object-fit:contain; flex:none; }
-.hospital-wordmark { display:block; min-width:0; line-height:1.18; }
-.hospital-name { display:block; font-weight:800; letter-spacing:-.45px; }
-.site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { margin:5px 0 0; font-size:12px; font-weight:600; letter-spacing:.65px; line-height:1.35; }
-.site-header .logo .hospital-wordmark small { color:#47646b; }
-.site-header .details { gap:clamp(16px,2.6vw,36px); }
-.site-header nav { margin:0; padding:12px 0; box-shadow:none; border-top:1px solid #e4ecee; }
-.site-header .links { gap:clamp(14px,2vw,24px); align-items:center; }
-.site-header .links a { font-size:14px; padding:8px 0; }
-.site-header nav>.btn { min-height:44px; white-space:nowrap; background:#087f7a; }
-footer .footer-grid .logo { font-size:21px; margin-bottom:14px; }
+.hospital-wordmark { display:block; min-width:0; line-height:1.15; }
+.hospital-name { display:block; overflow-wrap:normal; }
+.site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { margin-left:0; margin-top:4px; font-size:12px; letter-spacing:.5px; line-height:1.3; }
+footer .footer-grid .logo { font-size:22px; }
 footer .hospital-logo { width:64px; height:64px; }
-footer .hospital-wordmark small { color:#d4e6e7; }
 .receipt-logo { width:56px; height:56px; object-fit:contain; flex:none; }
-
-/* Homepage: keep text and actions readable over the existing clinic banner. */
-.home-page .reference-hero { margin:0; min-height:490px; background-image:linear-gradient(90deg,#f5fbfafc 0%,#f5fbfaed 38%,#f5fbfa25 67%,transparent 100%),url('../images/banner-pic.jpg'); background-position:center; }
-.home-page .reference-hero .hero-copy { padding:64px 24px 80px; text-align:left; }
-.home-page .reference-hero h1 { max-width:550px; margin:0 0 18px; color:#203b44; font-size:clamp(36px,4vw,54px); line-height:1.12; letter-spacing:-1.5px; }
-.home-page .reference-hero h1 em { color:#087b76; }
-.home-page .reference-hero p { color:#38535b; max-width:440px; font-size:18px; line-height:1.6; margin:0 0 24px; }
-.home-page .hero-copy .actions { gap:12px; justify-content:flex-start; margin:0; }
-.home-page .hero-copy .btn { font-size:15px; min-height:50px; padding:13px 22px; border-radius:9px; background:#087f7a; }
-.home-page .hero-copy .btn.light { background:#fff; border-color:#b9cecf; color:#223845; }
-.home-page .hero-copy .btn:hover { background:#223845; color:#fff; }
-.home-page .information { max-width:1140px; margin:-28px auto 0; border-radius:12px; overflow:hidden; box-shadow:0 10px 30px #22384514; }
-.home-page .information section { padding:28px; min-width:0; }
-.home-page .information section:first-child { background:#087f7a; }
-.home-page .information section p { line-height:1.55; }
-.home-page .information .btn.light { border-radius:8px; font-size:14px; }
-.home-page .large-call { font-size:clamp(22px,2.3vw,27px); white-space:nowrap; }
-.home-page .card a:not(.btn) { display:inline-block; color:#087b76; font-weight:bold; margin-top:6px; }
-@media (min-width:1001px) and (max-width:1150px) {
-  .site-header .details>div:last-child { display:none; }
-  .home-page .information { margin-left:24px; margin-right:24px; }
-}
-@media(max-width:1000px) {
-  .site-header, .patient-portal .site-header { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; min-height:76px; padding:0 16px; border-bottom:1px solid #e0eaec; box-shadow:0 3px 12px #22384509; }
-  .site-header .top, .patient-portal .site-header .top { flex:1 1 auto; min-width:0; padding:12px 0; margin:0; }
-  .site-header .details, .site-header nav>.btn { display:none; }
-  .site-header .logo, .patient-portal .site-header .logo { font-size:clamp(17px,3.4vw,23px); gap:9px; }
-  .hospital-logo { width:50px; height:50px; }
-  .hospital-name { letter-spacing:-.35px; }
-  .site-header .logo .hospital-wordmark small { font-size:11px; letter-spacing:.25px; margin-top:3px; }
-  .site-header nav { flex:none; position:static; display:block; padding:0; border:0; box-shadow:none; background:none; }
-  .site-header .menu, .patient-portal .site-header .menu { display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid #d2e1e3; border-radius:9px; background:#f8fbfb; color:#223845; }
-  .menu-lines,.menu-lines::before,.menu-lines::after { display:block; width:20px; height:2px; border-radius:2px; background:currentColor; transition:transform .15s; }
-  .menu-lines { position:relative; }
-  .menu-lines::before,.menu-lines::after { content:''; position:absolute; left:0; }
-  .menu-lines::before { top:-6px; } .menu-lines::after { top:6px; }
-  .menu[aria-expanded="true"] .menu-lines { background:transparent; }
-  .menu[aria-expanded="true"] .menu-lines::before { top:0; transform:rotate(45deg); }
-  .menu[aria-expanded="true"] .menu-lines::after { top:0; transform:rotate(-45deg); }
-  .site-header .links { display:none!important; }
-  .site-header .links.open { display:flex!important; align-items:stretch; flex-direction:column; flex-wrap:nowrap; width:100%; gap:0; position:absolute; top:100%; left:0; padding:8px 16px 16px; background:white; box-shadow:0 12px 18px #22384522; max-height:calc(100dvh - 85px); overflow-y:auto; }
-  .site-header .links.open a { display:flex; align-items:center; min-height:44px; padding:10px 12px; border-bottom:1px solid #eef3f3; }
-  .site-header .links.open a.mobile-portal { margin-top:8px; background:#087f7a; color:#fff; border-radius:8px; justify-content:center; }
-  .site-header .links.open a[hidden] { display:none; }
-  .home-page .reference-hero { background-image:linear-gradient(90deg,#f5fbfa 0%,#f5fbfaf5 47%,#f5fbfa80 68%,transparent 100%),url('../images/banner-pic.jpg'); background-position:60% center; min-height:420px; }
-  .home-page .reference-hero h1 { max-width:410px; }
-  .home-page .reference-hero p { max-width:360px; }
-  .home-page .information { margin:0; border-radius:0; box-shadow:none; }
-}
-@media(max-width:600px) {
-  .site-header, .patient-portal .site-header { padding-inline:12px; gap:8px; min-height:72px; }
-  .site-header .top, .patient-portal .site-header .top { padding:10px 0; }
-  .site-header .logo, .patient-portal .site-header .logo { gap:8px; font-size:clamp(14px,4.25vw,18px); }
-  .hospital-logo { width:46px; height:46px; }
-  .site-header .logo .hospital-wordmark small { font-size:clamp(10px,2.8vw,11px); }
-  footer .hospital-logo { width:50px; height:50px; }
-  footer .footer-grid .logo { gap:9px; font-size:19px; }
+@media(max-width:800px) {
+  .site-header .top { min-width:0; }
+  .hospital-logo, footer .hospital-logo { width:50px; height:50px; }
+  .site-header .logo, footer .footer-grid .logo { gap:8px; font-size:clamp(16px,4.5vw,20px); }
+  .patient-portal .site-header .logo { font-size:clamp(16px,4.5vw,20px); }
+  .site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { font-size:10px; letter-spacing:.4px; }
   .receipt-logo { width:44px; height:44px; }
-  .home-page .reference-hero { display:block; background:#f0f8f7; min-height:0; }
-  .home-page .reference-hero .hero-copy { padding:29px 20px 24px; text-align:left; }
-  .home-page .reference-hero h1 { font-size:clamp(29px,8vw,38px); line-height:1.14; letter-spacing:-.9px; margin:0 0 12px; }
-  .home-page .reference-hero p { font-size:15px; line-height:1.55; margin:0 0 18px; max-width:100%; }
-  .home-page .hero-copy .actions { display:grid; grid-template-columns:1fr; gap:9px; }
-  .home-page .hero-copy .btn { width:100%; min-height:47px; padding:11px 12px; font-size:14px; white-space:normal; }
-  .home-page .reference-hero::after { content:''; display:block; height:clamp(150px,44vw,220px); background:url('../images/banner-pic.jpg') right center/cover no-repeat; }
-  .home-page .information section { padding:24px 20px; }
-  .home-page .information h2 { font-size:22px; margin:10px 0 6px; }
-  .home-page .information p { margin:8px 0 12px; font-size:15px; }
-  .home-page .information .large-call { margin:12px 0 0; font-size:24px; }
-  .home-page .section.wrap { padding:36px 16px; }
-  .home-page .grid { gap:14px; margin-top:22px; }
 }
 @media print { .receipt-logo { width:56px; height:56px; } }
 
-/* Doctor listing: prominent, readable names on every viewport. */
+/* Retain the requested doctor-card title sizing. */
 .doctor-card h2 { font-size:clamp(25px,2.7vw,32px); line-height:1.23; letter-spacing:-.45px; margin-bottom:16px; overflow-wrap:anywhere; }
