@@ -90,3 +90,6 @@ footer .hospital-wordmark small { color:#d4e6e7; }
   .home-page .grid { gap:14px; margin-top:22px; }
 }
 @media print { .receipt-logo { width:56px; height:56px; } }
+
+/* Doctor listing: prominent, readable names on every viewport. */
+.doctor-card h2 { font-size:clamp(25px,2.7vw,32px); line-height:1.23; letter-spacing:-.45px; margin-bottom:16px; overflow-wrap:anywhere; }
