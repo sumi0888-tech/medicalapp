@@ -1,0 +1,24 @@
+/* Homepage-only Concept B hero. The original site palette and other pages are unchanged. */
+.home-care-hero{background:#f6eee6;color:var(--navy)}
+.home-care-layout{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);max-width:1140px;margin:0 auto;min-height:440px}
+.home-care-photo{grid-column:2;grid-row:1;min-width:0;overflow:hidden;position:relative}
+.home-care-photo img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:right center}
+.home-care-copy{grid-column:1;grid-row:1;align-self:center;padding:48px 24px;min-width:0}
+.home-care-copy h1{font-size:clamp(32px,3.5vw,52px);line-height:1.12;letter-spacing:-1px;color:var(--navy);margin:0 0 18px;overflow-wrap:anywhere}
+.home-care-copy p{font-size:18px;line-height:1.55;margin:0;color:var(--navy);max-width:32rem}
+.home-care-copy .actions{gap:12px;margin-top:26px}
+.home-care-copy .btn{font-weight:bold;min-height:48px;text-align:center;display:inline-flex;align-items:center;justify-content:center;padding:12px 22px}
+.home-care-copy .btn.light{border:1px solid var(--navy);background:white;color:var(--navy)}
+.home-care-copy .btn.light:hover{background:#eaf4f4}
+.home-care-hero+.information{margin-top:0}
+@media(max-width:800px){
+  .home-care-layout{display:flex;flex-direction:column;min-height:0}
+  .home-care-photo{width:100%;aspect-ratio:1.48}
+  .home-care-photo img{object-position:right center}
+  .home-care-copy{align-self:stretch;background:white;padding:26px 22px 28px}
+  .home-care-copy h1{font-size:clamp(29px,7.5vw,40px);line-height:1.13;margin-bottom:12px;letter-spacing:-.65px}
+  .home-care-copy p{font-size:16px;line-height:1.55}
+  .home-care-copy .actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:20px}
+  .home-care-copy .btn{width:100%;font-size:16px}
+}
+
