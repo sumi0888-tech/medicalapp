@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: Anuj Nursing Home portal and clinic sync API
+  version: 0.1.0
+  description: Development contract. The API uses the op query selector. Production requires provider validation and actual clinic SQL mapping.
+servers:
+  - url: /
+paths:
+  /api/v1/index.php:
+    get:
+      summary: Retrieve public, patient-owned or authorized admin page state
+      parameters:
+        - {name: op, in: query, required: true, schema: {const: state}}
+        - {name: area, in: query, schema: {type: string, enum: [public, patient, admin]}}
+      responses:
+        '200': {description: State and session CSRF token}
+        '401': {description: Session invalidated}
+    post:
+      summary: Execute a portal operation with session CSRF token
+      parameters:
+        - name: op
+          in: query
+          required: true
+          schema: {type: string, enum: [login, logout, admin-login, otp-request, signup, book, payment-order, payment-verify, test-payment, cancel, admin-setting]}
+        - {name: X-CSRF-Token, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+            examples:
+              login: {value: {registration: ANH45218, mobile: '9000000000'}}
+              registrationOTP: {value: {mobile: '9000000011'}}
+              booking: {value: {doctor: deepak, date: '2026-12-13'}}
+              cancel: {value: {id: synthetic-booking-id}}
+      responses:
+        '200': {description: Operation succeeded}
+        '201': {description: Appointment created}
+        '400': {description: Invalid input}
+        '401': {description: Sign-in required or failed}
+        '403': {description: Unauthorized or missing CSRF}
+        '409': {description: State conflict}
+        '429': {description: Rate limited}
+        '503': {description: Provider unavailable}
+  /api/v1/payment-webhook.php:
+    post:
+      summary: Receive signed payment.captured event; fetch captured payment and match order/amount/currency
+      parameters:
+        - {name: X-Razorpay-Signature, in: header, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Event processed or ignored}
+        '403': {description: Invalid signature}
+  /data/sync-service/v1/index.php:
+    get:
+      summary: Pull unacknowledged clinic events
+      security: [{device: []}]
+      parameters:
+        - {name: op, in: query, required: true, schema: {const: pull}}
+      responses:
+        '200': {description: Batch of event_id, kind and payload}
+        '401': {description: Invalid device credential}
+    post:
+      summary: Push clinic data and acknowledge committed events
+      security: [{device: []}]
+      parameters:
+        - {name: op, in: query, required: true, schema: {type: string, enum: [heartbeat, ack, update-token, push]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+            examples:
+              assignedToken: {value: {id: synthetic-booking-id, clinic_id: '123', token: 25}}
+              ack: {value: {event_id: synthetic-event-id}}
+              runningToken: {value: {tokens: [{doctor_id: deepak, visit_date: '2026-12-13', token: 18}]}}
+      responses:
+        '200': {description: Committed or acknowledged}
+        '401': {description: Invalid device credentials}
+components:
+  securitySchemes:
+    device: {type: http, scheme: bearer}

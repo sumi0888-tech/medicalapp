@@ -1,0 +1,22 @@
+/* Logo and wordmark only: the original template owns all other styling. */
+.site-header .logo, footer .footer-grid .logo { display:inline-flex; align-items:center; gap:10px; min-width:0; }
+.site-header .logo { font-size:24px; }
+.hospital-logo { width:72px; height:72px; object-fit:contain; flex:none; }
+.hospital-wordmark { display:block; min-width:0; line-height:1.15; }
+.hospital-name { display:block; overflow-wrap:normal; }
+.site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { margin-left:0; margin-top:4px; font-size:12px; letter-spacing:.5px; line-height:1.3; }
+footer .footer-grid .logo { font-size:22px; }
+footer .hospital-logo { width:64px; height:64px; }
+.receipt-logo { width:56px; height:56px; object-fit:contain; flex:none; }
+@media(max-width:800px) {
+  .site-header .top { min-width:0; }
+  .hospital-logo, footer .hospital-logo { width:50px; height:50px; }
+  .site-header .logo, footer .footer-grid .logo { gap:8px; font-size:clamp(16px,4.5vw,20px); }
+  .patient-portal .site-header .logo { font-size:clamp(16px,4.5vw,20px); }
+  .site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { font-size:10px; letter-spacing:.4px; }
+  .receipt-logo { width:44px; height:44px; }
+}
+@media print { .receipt-logo { width:56px; height:56px; } }
+
+/* Retain the requested doctor-card title sizing. */
+.doctor-card h2 { font-size:clamp(25px,2.7vw,32px); line-height:1.23; letter-spacing:-.45px; margin-bottom:16px; overflow-wrap:anywhere; }

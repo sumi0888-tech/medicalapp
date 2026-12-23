@@ -1,0 +1,6 @@
+<service>
+ <id>AnujClinicSyncRouter</id><name>Anuj Clinic Sync Router</name><description>Outbound clinic synchronization service</description>
+ <executable>%BASE%\node.exe</executable><arguments>"%BASE%\..\worker\src\worker.js"</arguments>
+ <workingdirectory>%BASE%\..\worker</workingdirectory><env name="ROUTER_DATA_DIR" value="%ProgramData%\AnujClinicRouter"/>
+ <startmode>Automatic</startmode><onfailure action="restart" delay="30 sec"/><serviceaccount><username>NT AUTHORITY\LocalService</username></serviceaccount><log mode="none"/>
+</service>

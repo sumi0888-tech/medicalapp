@@ -1,0 +1,62 @@
+{
+  "name": "anuj-clinic-sync-router",
+  "version": "0.1.11",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "node src/worker.js",
+    "desktop": "electron .",
+    "test": "node --test tests/*.test.js",
+    "build:win": "powershell.exe -NoProfile -File build-windows.ps1"
+  },
+  "dependencies": {
+    "mysql2": "^3.26.0",
+    "qrcode": "1.5.4",
+    "mssql": "^11.0.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.anuj.clinicrouter",
+    "productName": "Anuj Nursing Home Sync Router",
+    "files": [
+      "desktop/**/*",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "include": "installer/service.nsh"
+    },
+    "extraResources": [
+      {
+        "from": "installer/runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "src",
+        "to": "worker/src"
+      },
+      {
+        "from": "installer/worker-deps/node_modules",
+        "to": "worker/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "artifactName": "AnujNursingHome-SyncRouter-Setup-${version}.${ext}",
+    "compression": "store"
+  }
+}
+
+
+
+

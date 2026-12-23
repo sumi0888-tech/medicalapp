@@ -1,0 +1,15 @@
+{
+  "provider": "mysql",
+  "development": true,
+  "database": {
+    "host": "127.0.0.1",
+    "port": 3306,
+    "database": "clinic_mock_db",
+    "user": "clinic_router",
+    "password": "",
+    "allowPublicKeyRetrieval": false
+  },
+  "apiUrl": "http://localhost:8080/data/sync-service/v1/index.php",
+  "apiKey": "",
+  "intervals": {"appointments": 15, "tokens": 5, "masters": 300, "heartbeat": 60}
+}

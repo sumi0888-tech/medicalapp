@@ -1,0 +1,55 @@
+name: Build Windows router
+on:
+  workflow_dispatch:
+  push:
+    branches: [implementation-plan]
+    paths: ["router/code/**", ".github/workflows/router-windows.yml"]
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, x86]
+    defaults:
+      run:
+        working-directory: router/code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build using the local one-command script
+        shell: pwsh
+        run: ./build-windows.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Clean Windows install smoke check
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $arch = "${{ matrix.architecture }}"
+          $suffix = if ($arch -eq 'x86') { '-x86' } else { '' }
+          $setup = Get-Item "dist/AnujNursingHome-SyncRouter-Setup-$version$suffix.exe" -ErrorAction Stop
+          $programFiles = if ($arch -eq 'x86') { ${env:ProgramFiles(x86)} } else { $env:ProgramFiles }
+          $target = "$programFiles\Anuj Nursing Home Sync Router"
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer exited $($proc.ExitCode)" }
+          Get-Service AnujClinicSyncRouter -ErrorAction Stop
+          if (!(Test-Path "$target\resources\runtime\node.exe")) { throw "Bundled Node missing" }
+          $expected = if ($arch -eq 'x86') { 'ia32' } else { 'x64' }
+          $actual = & "$target\resources\runtime\node.exe" -p 'process.arch'
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) { throw "Incorrect bundled Node architecture: $actual" }
+          if (!(Test-Path "$target\resources\worker\src\worker.js")) { throw "Worker missing" }
+          if (!(Test-Path "$target\resources\worker\src\legacy-sql-client.exe")) { throw "Legacy SQL helper missing" }
+          if (!(Test-Path "$target\resources\app\src\legacy-sql-client.exe")) { throw "Desktop legacy SQL helper missing" }
+          $data = "$env:ProgramData\AnujClinicRouter"
+          if (!(Test-Path "$data\sql-queries\patients.sql")) { throw "SQL templates missing" }
+          if (!(Test-Path "$data\sql-queries\setup-mapping-tables.sql")) { throw "SQL setup missing" }
+          if (!(Test-Path "$target\resources\app\desktop\styles.css")) { throw "Updated dashboard missing" }
+          Get-FileHash $setup.FullName -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AnujNursingHome-SyncRouter-Windows-${{ matrix.architecture }}
+          path: router/code/dist/*.exe
+
+

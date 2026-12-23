@@ -1,0 +1,8 @@
+node_modules/
+dist/
+installer/runtime/
+AnujClinicRouter/
+installer/worker-deps/
+
+
+installer/stage/

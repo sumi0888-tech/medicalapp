@@ -1,0 +1,14 @@
+-- ROUTER_REPLACES_SHA256: f907c51098b1dfc955cb403145ab7b423f209e3b23ede5e5d8808935dfed90c5
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF (SELECT COUNT(*) FROM dbo.Hospital WITH (UPDLOCK,HOLDLOCK) WHERE Registration=@registration)=1
+BEGIN
+ UPDATE dbo.Hospital SET isQRGenerated=1,QRPath=@qr_path,QRKey=@qr_key,
+ isQRKeySynced=CASE WHEN QRKey=@qr_key THEN isQRKeySynced ELSE 0 END
+ WHERE Registration=@registration AND LTRIM(RTRIM(Phone_R))=@mobile
+ AND (ISNULL(isQRGenerated,0)=0 OR (QRPath=@qr_path AND QRKey=@qr_key));
+ IF @@ROWCOUNT=1 BEGIN COMMIT TRANSACTION; SELECT 1 AS accepted; RETURN; END;
+END;
+ROLLBACK TRANSACTION;
+SELECT 0 AS accepted;

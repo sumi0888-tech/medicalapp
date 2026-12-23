@@ -1,0 +1,3 @@
+-- Payment recording is implemented inside appointment.sql, in the same
+-- transaction as the appointment and booking mapping. Do not execute separately.
+-- The router supplies captured payment ID, method, recorded date and amount.

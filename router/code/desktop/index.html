@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anuj Nursing Home Sync Router</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="header">
+  <div class="brand"><img class="brand-icon" src="logo.webp" width="48" height="48" alt=""><div><span class="brand-name">Anuj Nursing Home</span><span class="brand-subtitle">Clinic Sync Router</span></div></div>
+  <div class="header-right"><span id="provider-label" class="provider">Not configured</span><button id="refresh" class="header-button" type="button">Refresh</button></div>
+</header>
+<nav class="tabs" aria-label="Router sections">
+  <button type="button" data-tab="dashboard" aria-current="page">Overview</button>
+  <button type="button" data-tab="settings">Connection settings</button>
+  <button type="button" data-tab="logs">Activity logs</button>
+</nav>
+<main>
+<section id="panel-dashboard">
+  <div class="page-title"><div><h1>Service overview</h1><p>Monitor connectivity and clinic synchronization.</p></div><div id="last-refresh" class="muted">Checking status…</div></div>
+  <div class="hero" id="service-banner" data-state="pending">
+    <div class="hero-status"><div class="service-orb" aria-hidden="true"><span>●</span></div><div><span class="eyebrow">Windows background service</span><h2 id="service-title">Checking router…</h2><p id="service-detail" class="muted">Reading service status.</p></div></div>
+    <div class="actions"><button id="start" type="button" class="btn secondary" disabled>Start</button><button id="stop" type="button" class="btn secondary" disabled>Stop</button><button id="restart" type="button" class="btn primary" disabled>Restart router</button></div>
+  </div>
+  <p id="action-message" class="action-message" role="status" aria-live="polite"></p>
+  <div id="configure-banner" class="notice" hidden><div><strong>Complete router setup</strong><p>Enter the local database and website API connection details.</p></div><button type="button" id="configure" class="btn primary">Configure router</button></div>
+  <h2 class="section-heading">Synchronization services</h2>
+  <div class="streams">
+    <article class="card stream-card" data-operation="appointments" data-state="pending"><div class="stream-top"><span class="stream-icon">A</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Appointments</h3><p>Online bookings and cancellations</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+    <article class="card stream-card" data-operation="tokens" data-state="pending"><div class="stream-top"><span class="stream-icon">#</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Tokens</h3><p>Queue and appointment status</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+    <article class="card stream-card" data-operation="masters" data-state="pending"><div class="stream-top"><span class="stream-icon">M</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Patient &amp; doctor data</h3><p>Master record synchronization</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+    <article class="card stream-card" data-operation="heartbeat" data-state="pending"><div class="stream-top"><span class="stream-icon">↔</span><span class="status-chip"><span class="status-dot"></span><span class="stream-status">Checking</span></span></div><h3>Website API</h3><p>Router heartbeat and API access</p><dl><dt>Last attempt</dt><dd class="stream-last">—</dd></dl><p class="stream-error" hidden></p></article>
+  </div>
+  <article class="card qr-card"><div class="stream-top"><h3>Patient QR images</h3><strong id="qr-percent">—</strong></div><h2 id="qr-count">Not yet synchronized</h2><progress id="qr-progress" value="0" max="100" aria-label="QR generation progress"></progress><p id="qr-pending" class="muted">—</p><p id="qr-state" class="muted">Waiting for status</p><div class="actions qr-actions"><button class="btn primary" id="qr-start" type="button">Start QR generation</button><button class="btn secondary" id="qr-pause" type="button">Pause</button><label>Test count <input type="number" id="qr-test-count" min="1" max="100" value="5"></label><button class="btn secondary" id="qr-test" type="button">Run test</button></div><p id="qr-control-message" role="status"></p><h3>QR key synchronization</h3><p id="qr-keys">Waiting for status</p></article>
+  <div class="card worker-data"><div><h3>Sync worker</h3><p>One Windows service runs the synchronization and local QR generation tasks. Restarting the router restarts the worker.</p></div><button type="button" class="btn secondary" id="open-logs">View logs</button></div>
+</section>
+<section id="panel-settings" hidden>
+  <div class="page-title"><div><h1>Connection settings</h1><p>Configure the clinic database and website integration.</p></div></div>
+  <form id="settings" class="settings-grid">
+    <div class="card setting-section"><h2>Local database</h2><div class="field-grid">
+      <label class="full">Database provider<select name="provider"><option value="mysql">MySQL (test clinic)</option><option value="mssql">Microsoft SQL Server — Modern (TCP)</option><option value="mssql-legacy">Microsoft SQL Server — Legacy (local Shared Memory)</option></select></label>
+      <label>Server / hostname<input name="host" required placeholder="127.0.0.1"></label><label id="port-field">Port<input name="port" type="number" min="1" max="65535" required></label>
+      <p id="legacy-hint" class="full muted" hidden>The legacy driver connects only to the default SQL Server instance on this Windows computer. No TCP port or certificate override is required.</p>
+      <label>Database name<input name="database" required></label><label>Username<input name="user" required autocomplete="off"></label>
+      <label class="full">Password <input name="password" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing"></label>
+      <label class="full check"><input type="checkbox" name="development"><span>Development mode (local test database only)</span></label>
+    </div></div>
+    <div class="card setting-section"><h2>Website sync API</h2><div class="field-grid">
+      <label class="full">API URL<input name="apiUrl" required type="url" placeholder="https://example.com/data/sync-service/v1/index.php"></label>
+      <label class="full">QR image directory<input name="qrDirectory" placeholder="C:\Project\Data\QR" required></label>
+      <label class="full">API key<input name="apiKey" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing"></label>
+      <p class="full muted">Test the connection before saving. Stop the worker before editing the configuration, then restart it to apply changes.</p>
+    </div></div>
+    <div class="card setting-section full" id="sql-mapping" hidden>
+      <h2>SQL Server mappings</h2>
+      <div class="field-grid">
+        <label>Mapping mode<select name="queryMode"><option value="files">Editable SQL files</option><option value="procedures">Stored procedures (existing configuration)</option></select></label>
+        <label class="check" id="certificate-field"><input type="checkbox" name="trustLocalCertificate"><span>Trust local test SQL certificate (development only)</span></label>
+        <p class="full muted" id="mapping-status">Confirm the test-database mapping check, then save to validate both connections and mappings together.</p>
+        <label class="full check"><input type="checkbox" id="mapping-confirm"><span>The DBA has tested and approved the read and write SQL mappings on a test database.</span></label>
+        <div class="full actions"><button type="button" class="btn secondary" id="open-queries">Open SQL query folder</button><button type="button" class="btn secondary" id="validate-mapping">Validate approved mappings</button></div>
+        <p class="full action-message" id="mapping-message" role="status"></p>
+      </div>
+    </div>
+    <div class="full form-footer"><button type="submit" id="save" class="btn primary">Test connections and save</button><p id="message" class="action-message" role="status" aria-live="polite"></p></div>
+  </form>
+</section>
+<section id="panel-logs" hidden>
+  <div class="page-title"><div><h1>Activity logs</h1><p>Recent synchronization activity and errors.</p></div><button type="button" id="logs-refresh" class="btn secondary">Refresh logs</button></div>
+  <div class="card log-card"><pre id="logs" tabindex="0">Checking logs…</pre></div>
+</section>
+</main>
+<footer>Clinic Sync Router <span>•</span> Status refreshes every 5 seconds</footer>
+<script src="renderer.js"></script>
+</body>
+</html>
+
+
+

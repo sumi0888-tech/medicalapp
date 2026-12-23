@@ -1,0 +1,1 @@
+Public frontend review. Reference-aligned original HTML/CSS/JS implementation with demo reference imagery. Patient forms and records are fictional; no backend, email, payment or real authentication. Reference imagery is for visual review and must be replaced or appropriately licensed before commercial production. Not the purchased Healthcu source package.

@@ -1,0 +1,2 @@
+INSERT INTO patients(id,registration,mobile,name,details) VALUES ('p1','ANH45218','9000000000','Aarav Demo',JSON_OBJECT()),('p2','ANH45219','9000000000','Meera Demo',JSON_OBJECT());
+INSERT INTO doctors(id,name,fee_paise,details) VALUES ('deepak','Dr. Deepak Gangwar',50000,JSON_OBJECT('specialty','Pediatrics','off',JSON_ARRAY())),('poonam','Dr. Poonam Gangwar',60000,JSON_OBJECT('specialty','Gynaecology','off',JSON_ARRAY()));

@@ -1,0 +1,28 @@
+{
+  "provider": "mssql",
+  "development": false,
+  "database": {
+    "host": "CLINIC-SQL-SERVER",
+    "port": 1433,
+    "database": "APPROVED_CLINIC_DATABASE",
+    "user": "clinic_router",
+    "password": "",
+    "schemaApproved": false,
+    "options": {
+      "encrypt": true,
+      "trustServerCertificate": false
+    },
+    "procedures": {
+      "patients": "dbo.router_GetPatients",
+      "doctors": "dbo.router_GetDoctors",
+      "register": "dbo.router_RegisterPatient",
+      "appointment": "dbo.router_CreateAppointment",
+      "cancel": "dbo.router_RequestCancellation",
+      "tokens": "dbo.router_GetRunningTokens",
+      "appointmentStatuses": "dbo.router_GetAppointmentStatuses"
+    }
+  },
+  "apiUrl": "https://YOUR_TEST_HOST/data/sync-service/v1/index.php",
+  "apiKey": "",
+  "intervals": {"appointments": 15, "tokens": 5, "masters": 300, "heartbeat": 60}
+}

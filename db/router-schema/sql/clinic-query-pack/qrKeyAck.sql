@@ -1,0 +1,11 @@
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF (SELECT COUNT(*) FROM dbo.Hospital WITH (UPDLOCK,HOLDLOCK) WHERE Registration=@registration)=1
+BEGIN
+ UPDATE dbo.Hospital SET isQRKeySynced=1
+ WHERE Registration=@registration AND isQRGenerated=1 AND QRKey=@qr_key;
+ IF @@ROWCOUNT=1 BEGIN COMMIT TRANSACTION; SELECT 1 AS accepted; RETURN; END;
+END;
+ROLLBACK TRANSACTION;
+SELECT 0 AS accepted;
