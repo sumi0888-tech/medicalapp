@@ -40,7 +40,7 @@ include __DIR__.'/../../private/views/sidebar.php';
 <?php if(!$available): ?><div class="card empty-state">Receipt unavailable.</div>
 <?php else: ?>
 <article class="receipt portal-receipt">
-    <header class="receipt-brand"><img class="receipt-logo" src="<?= e($prefix) ?>images/logo.webp?v=teal1" width="56" height="56" alt=""><div><strong>ANUJ NURSING HOME</strong><span>Pilibhit, Uttar Pradesh</span></div></header>
+    <header class="receipt-brand"><img class="receipt-logo" src="<?= e($prefix) ?>images/logo.webp?v=darkteal1" width="56" height="56" alt=""><div><strong>ANUJ NURSING HOME</strong><span>Pilibhit, Uttar Pradesh</span></div></header>
     <div class="receipt-title"><div><h2><?= $a['amount_paise']?'Payment receipt':'Free follow-up confirmation' ?></h2><span class="portal-label">Booking <?= e($a['id']) ?></span></div><span class="badge <?= e(portalStatusTone($a['payment_status'])) ?>"><?= e($payment) ?></span></div>
     <?php if($test): ?><p class="notice">Development — not a valid clinical or payment document.</p><?php endif; ?>
     <div class="receipt-amount"><span>Recorded consultation amount</span><strong><?= rupees($a['amount_paise']) ?></strong></div>
