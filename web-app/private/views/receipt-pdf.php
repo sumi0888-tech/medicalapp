@@ -16,7 +16,11 @@ function receiptPdf(array $rows,string $amount,string $status,bool $test): strin
     $rect=function(float $x,float $y,float $w,float $h,string $color)use(&$content){$content.="$color rg $x $y $w $h re f\n";};
     $rule=function(float $x,float $y,float $x2)use(&$content){$content.="0.85 0.90 0.91 RG 0.7 w $x $y m $x2 $y l S\n";};
     $rect(0,830,595,12,'0.05 0.56 0.53');
-    $rect(49,754,13,38,'0.05 0.56 0.53');$rect(36,767,39,12,'0.05 0.56 0.53');
+    $logoPath=__DIR__.'/../../public/images/logo-receipt.jpg';
+    $logo=is_readable($logoPath)?file_get_contents($logoPath):false;
+    $size=$logo!==false?getimagesizefromstring($logo):false;
+    if(!$size||$size[2]!==IMAGETYPE_JPEG||($size['channels']??0)!==3)throw new InvalidArgumentException('Use browser PDF printing for this receipt.');
+    $content.="q 46 0 0 46 36 750 cm /ClinicLogo Do Q\n";
     $text(88,777,'ANUJ NURSING HOME',22,true);$text(88,757,'Pilibhit, Uttar Pradesh',11,false,'0.31 0.40 0.44');
     $rule(36,739,559);
     $text(36,704,$amount==='INR 0.00'?'Follow-up confirmation':'Payment receipt',24,true);
@@ -38,10 +42,11 @@ function receiptPdf(array $rows,string $amount,string $status,bool $test): strin
     $objects=[
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << /ClinicLogo 7 0 R >> >> /Contents 6 0 R >>',
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
         '<< /Length '.strlen($content)." >>\nstream\n".$content."endstream",
+        '<< /Type /XObject /Subtype /Image /Width '.$size[0].' /Height '.$size[1].' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($logo)." >>\nstream\n".$logo."\nendstream",
     ];
     $pdf="%PDF-1.4\n";$offsets=[0];
     foreach($objects as $i=>$object){$offsets[]=strlen($pdf);$pdf.=($i+1)." 0 obj\n".$object."\nendobj\n";}

@@ -6,3 +6,5 @@
 
 
 .qr-actions{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:14px 0}.qr-actions input{width:90px}.qr-actions label{display:flex;flex-direction:column}.qr-card #qr-keys{color:#087b80;font-weight:600}
+
+.brand-icon{width:48px;height:48px;object-fit:contain;background:transparent;border-radius:0;flex:none;display:block}

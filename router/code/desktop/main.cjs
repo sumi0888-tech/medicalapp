@@ -5,7 +5,7 @@ const qrControl=require('../src/qr-control');
 ipcMain.handle('router:qr-control',(_,mode,limit)=>qrControl.setCommand(dir,mode,limit));
 const safeRead=(file,fallback)=>{try{return fs.readFileSync(path.join(dir,file),'utf8')}catch{return fallback}};
 function parse(file){try{const v=JSON.parse(safeRead(file,'{}').replace(/^\uFEFF/,''));return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
-function make(){const w=new BrowserWindow({width:1200,height:850,minWidth:860,minHeight:640,backgroundColor:'#f4f7fa',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});w.loadFile(path.join(__dirname,'index.html'));w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());}
+function make(){const w=new BrowserWindow({width:1200,height:850,minWidth:860,minHeight:640,backgroundColor:'#f4f7fa',icon:path.join(__dirname,'logo.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});w.loadFile(path.join(__dirname,'index.html'));w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());}
 ipcMain.handle('router:status',async()=>{
     const windows=await control.query(),status=parse('status.json'),config=parse('config.json');
     const configured=!!(config.apiUrl&&config.apiKey&&config.database?.host&&config.database?.database&&config.database?.user);

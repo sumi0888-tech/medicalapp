@@ -1,0 +1,14 @@
+/* Shared clinic identity, loaded after site and portal styles. */
+.site-header .logo, footer .footer-grid .logo { display:inline-flex; align-items:center; gap:10px; flex-shrink:0; }
+.hospital-logo { width:72px; height:72px; object-fit:contain; flex:none; }
+.hospital-wordmark { display:block; white-space:nowrap; }
+.site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { margin-left:0; margin-top:4px; letter-spacing:2px; }
+footer .hospital-logo { width:64px; height:64px; }
+.receipt-logo { width:56px; height:56px; object-fit:contain; flex:none; }
+@media(max-width:800px) {
+  .hospital-logo, footer .hospital-logo { width:50px; height:50px; }
+  .site-header .logo, footer .footer-grid .logo { gap:8px; }
+  .site-header .logo .hospital-wordmark small, footer .logo .hospital-wordmark small { font-size:10px; letter-spacing:1.3px; }
+  .receipt-logo { width:44px; height:44px; }
+}
+@media print { .receipt-logo { width:56px; height:56px; } }
